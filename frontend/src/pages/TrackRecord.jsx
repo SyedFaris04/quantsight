@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useApi } from "../hooks/useApi";
 import { companyName } from "../data/companyNames";
+import { AccuracyTrend } from "../components/DashboardPanels";
 const pct = (v) => (Number.isFinite(v) ? v.toFixed(1) + "%" : "—");
 const num = (v) => (Number.isFinite(v) ? v.toFixed(4) : "—");
 const points = (v) =>
@@ -46,15 +47,6 @@ function Table({ label, headings, rows }) {
           )}
         </tbody>
       </table>
-    </div>
-  );
-}
-function Metric({ label, value, note }) {
-  return (
-    <div className="card">
-      <p className="text-xs text-gray-400">{label}</p>
-      <p className="text-2xl font-semibold mt-2 tabular-nums">{value}</p>
-      <p className="text-xs text-gray-400 mt-2">{note}</p>
     </div>
   );
 }
@@ -126,10 +118,10 @@ export default function TrackRecord() {
     : "A baseline difference is not available yet.";
   return (
     <div className="max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="page-heading">
         <div className="max-w-2xl">
-          <h1 className="text-xl font-semibold">Forward results</h1>
-          <p className="text-sm text-gray-400 mt-2">
+          <h1>Forward results</h1>
+          <p>
             Forecasts recorded after a completed close and before the next
             market open. Outcomes use the close five NYSE trading sessions
             later.
@@ -206,32 +198,29 @@ export default function TrackRecord() {
               {exportError}
             </p>
           )}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <Metric
-              label="Recorded model accuracy"
-              value={pct(m?.accuracy_pct ?? data.accuracy_pct)}
-              note={
-                (data.total_resolved ?? "Unknown") + " resolved stock forecasts"
-              }
-            />
-            <Metric
-              label="Always-UP accuracy"
-              value={pct(
-                m?.always_up_accuracy_pct ?? data.always_up_accuracy_pct,
-              )}
-              note="Same resolved stocks and dates"
-            />
-            <Metric
-              label="Resolved forecast dates"
-              value={e?.resolved_forecast_dates ?? "Unknown"}
-              note="Stocks from one date share market conditions"
-            />
-            <Metric
-              label="Pending forecasts"
-              value={data.total_pending ?? "Unknown"}
-              note="Excluded from performance scores"
-            />
-          </div>
+          <section className="card" aria-labelledby="forward-lead-title">
+            <h2 id="forward-lead-title" className="text-base font-semibold">Recorded accuracy vs always predicting UP</h2>
+            <p className="mt-1 text-xs text-gray-400">Same resolved stocks and dates for both figures. Pending forecasts are excluded.</p>
+            <div className="mt-3 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <div>
+                <dl className="grid grid-cols-3 gap-3">
+                  <div><dt className="text-xs text-gray-400">Model</dt>
+                    <dd className="mt-1 text-3xl font-semibold tabular-nums">{pct(m?.accuracy_pct ?? data.accuracy_pct)}</dd></div>
+                  <div><dt className="text-xs text-gray-400">Always UP</dt>
+                    <dd className="mt-1 text-3xl font-semibold tabular-nums text-gray-300">{pct(m?.always_up_accuracy_pct ?? data.always_up_accuracy_pct)}</dd></div>
+                  <div><dt className="text-xs text-gray-400">Difference</dt>
+                    <dd className="mt-1 text-3xl font-semibold tabular-nums">{Number.isFinite(m?.accuracy_difference_pp) ? `${m.accuracy_difference_pp >= 0 ? "+" : "−"}${Math.abs(m.accuracy_difference_pp).toFixed(1)}` : "—"}<span className="text-sm font-normal text-gray-400"> pts</span></dd></div>
+                </dl>
+                <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                  <div><dt className="text-xs text-gray-400">Resolved forecasts</dt><dd className="tabular-nums">{data.total_resolved ?? "Unknown"}</dd></div>
+                  <div><dt className="text-xs text-gray-400">Resolved forecast dates</dt><dd className="tabular-nums">{e?.resolved_forecast_dates ?? "Unknown"}</dd></div>
+                  <div><dt className="text-xs text-gray-400">Pending forecasts</dt><dd className="tabular-nums">{data.total_pending ?? "Unknown"}</dd></div>
+                </dl>
+                <p className="mt-2 text-xs text-gray-400">Stocks forecast on the same date share market conditions, so the number of dates matters more than the number of stocks.</p>
+              </div>
+              <AccuracyTrend cohorts={e?.cohorts} />
+            </div>
+          </section>
           <section
             className="card space-y-3"
             aria-label="Forward evidence assessment"

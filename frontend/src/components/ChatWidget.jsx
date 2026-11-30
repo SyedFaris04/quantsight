@@ -255,7 +255,7 @@ export default function ChatWidget() {
                 </div>
               </div>
             ))}
-            {error && <div role="alert" className="rounded-xl border border-amber-700/60 bg-amber-950/30 p-3 text-sm text-amber-100">
+            {error && <div role="alert" className="rounded-md border border-amber-700/60 bg-amber-950/30 p-3 text-sm text-amber-100">
               <p>{error}</p>
               <button type="button" onClick={() => sendMessage(messages[messages.length - 1]?.content || "", true)}
                 className="mt-2 underline underline-offset-4">Try again</button>

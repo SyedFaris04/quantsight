@@ -111,12 +111,8 @@ const STREAK_MILESTONES = [3, 5, 10, 15, 20];
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
 function StatCard({ label, value, sub, accent, animate = false }) {
-  const accentMap = {
-    indigo : "border-indigo-600/40",
-    green  : "border-green-600/40",
-    amber  : "border-amber-600/40",
-    purple : "border-purple-600/40",
-  };
+  // Neutral borders: the quiz may be playful, but stat tiles don't get coloured frames.
+  const accentMap = {};
   // Only numeric values can count up — strings like "87%" render as-is.
   const numeric = typeof value === "number";
   const displayed = useCountUp(numeric ? value : 0, 500);
@@ -220,7 +216,7 @@ function ResultCard({ result, onNext }) {
         {/* Points */}
         {correct && (
           <div className="qs-pop-in text-center bg-amber-900/30 border border-amber-700
-                          rounded-xl px-4 py-2">
+                          rounded-md px-4 py-2">
             <div className="text-2xl font-bold text-amber-400">+{points_earned}</div>
             <div className="text-xs text-amber-600">points</div>
           </div>
@@ -657,7 +653,7 @@ export default function Game() {
     return (
       <div className="max-w-2xl mx-auto space-y-6">
         <div>
-          <h1 className="text-xl font-semibold text-white">Stock Prediction Game</h1>
+          <h1 className="text-2xl font-semibold text-white">Prediction quiz</h1>
           <p className="text-sm text-gray-500 mt-1">
             Test your market intuition — guess BUY or SELL based on technical hints
           </p>
@@ -717,7 +713,7 @@ export default function Game() {
               <button
                 key={d.key}
                 onClick={() => setDifficulty(d.key)}
-                className={`rounded-xl p-4 border text-left transition-all ${
+                className={`rounded-md p-4 border text-left transition-all ${
                   difficulty === d.key
                     ? d.bg
                     : "bg-gray-800/40 border-gray-700 hover:border-gray-600"
@@ -742,7 +738,7 @@ export default function Game() {
               <button
                 key={m.key}
                 onClick={() => setModelKey(m.key)}
-                className={`rounded-xl p-3 border text-left text-sm transition-all ${
+                className={`rounded-md p-3 border text-left text-sm transition-all ${
                   modelKey === m.key
                     ? "bg-indigo-900/30 border-indigo-700 text-indigo-300"
                     : "bg-gray-800/40 border-gray-700 text-gray-400 hover:border-gray-600"

@@ -25,7 +25,7 @@ export default function ConfidenceAudit({ names, parentRunId }) {
     } catch { setExportError('The confidence report could not be downloaded. Please retry.'); }
     finally { setExporting(false); }
   }
-  return <details className="rounded-xl border border-gray-700 bg-gray-950/40 p-4 sm:p-5"
+  return <details className="rounded-md border border-gray-700 bg-gray-950/40 p-4 sm:p-5"
     onToggle={event => { if (event.currentTarget.open) setRequested(true); }}>
     <summary className="cursor-pointer font-medium text-indigo-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400">Does stronger confidence improve accuracy?</summary>
     <div className="mt-4 space-y-4" role="region" aria-label="Confidence and coverage audit">

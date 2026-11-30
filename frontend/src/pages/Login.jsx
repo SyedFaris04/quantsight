@@ -81,7 +81,7 @@ export default function Login() {
       <div className="card">
         <div className="text-center mb-6">
           <h1 className="text-xl font-semibold text-white">
-            {mode === "signin" ? "Sign In" : "Create Account"}
+            {mode === "signin" ? "Sign in" : "Create account"}
           </h1>
           <p className="text-sm text-gray-500 mt-1">
             Optional — sync your Portfolio and Game progress across devices.
@@ -126,7 +126,7 @@ export default function Login() {
           {info && <p className="text-xs text-green-400">{info}</p>}
 
           <button type="submit" disabled={busy} className="w-full btn-primary disabled:opacity-50">
-            {mode === "signin" ? "Sign In" : "Create Account"}
+            {mode === "signin" ? "Sign in" : "Create account"}
           </button>
         </form>
 

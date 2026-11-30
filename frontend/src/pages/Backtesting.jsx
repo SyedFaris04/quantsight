@@ -13,12 +13,15 @@ const money = value => value == null ? "—" : new Intl.NumberFormat("en-US", {
 const chartTooltip = { backgroundColor: "rgb(var(--gray-900))", border: "1px solid rgb(var(--gray-700))", borderRadius: 6, color: "rgb(var(--gray-100))" };
 
 function Metric({ label, value, note }) {
-  return <div className="rounded-xl border border-gray-800 bg-gray-900 p-5">
-    <p className="text-sm text-gray-400">{label}</p>
-    <p className="mt-2 text-2xl font-semibold tabular-nums text-white">{value}</p>
-    <p className="mt-2 text-xs leading-relaxed text-gray-400">{note}</p>
+  return <div>
+    <p className="text-xs text-gray-400">{label}</p>
+    <p className="mt-1 text-2xl font-semibold tabular-nums text-white">{value}</p>
+    <p className="mt-1 text-xs leading-relaxed text-gray-400">{note}</p>
   </div>;
 }
+
+// Series colours readable on both the dark and light surfaces.
+const LINES = { strategy: "#4F86E4", spy: "#8E9198", universe: "#3E9C9C", drawdown: "#D66B6B" };
 
 export default function Backtesting() {
   const { data, loading, error, refetch } = useApi("/backtest");
@@ -49,10 +52,10 @@ export default function Backtesting() {
   }
 
   if (loading) return <div role="status" className="space-y-5"><p className="text-gray-300">Loading historical evaluation…</p>
-    <div className="h-28 rounded-xl bg-gray-900 animate-pulse" /><div className="h-80 rounded-xl bg-gray-900 animate-pulse" /></div>;
+    <div className="h-28 rounded-md bg-gray-900 animate-pulse" /><div className="h-80 rounded-md bg-gray-900 animate-pulse" /></div>;
   if (error) return <div role="alert" className="card"><h1 className="text-xl font-semibold">Backtesting</h1>
     <p className="my-4 text-gray-300">The evaluation could not be loaded.</p>
-    <button className="px-4 py-2 rounded-lg bg-indigo-600 focus-visible:outline focus-visible:outline-2" onClick={refetch}>Try again</button></div>;
+    <button className="btn-secondary" onClick={refetch}>Try again</button></div>;
   if (!report || !strategy) return <div className="card"><h1 className="text-xl font-semibold">Backtesting</h1>
     <p className="mt-3 text-gray-300">A historical evaluation has not been published yet. Results will appear here when available.</p></div>;
 
@@ -63,42 +66,42 @@ export default function Backtesting() {
   const nullResult = report.random_null;
   const stale = report.freshness && !report.freshness.matches_current_files;
   return <div className="max-w-7xl mx-auto space-y-6">
-    <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-5">
+    <header className="page-heading">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-white mt-2">Backtesting</h1>
-        <p className="text-gray-400 text-sm mt-2 max-w-2xl">Historical portfolio performance after trading costs, compared on the same dates.
-          This simulation is separate from the live prediction track record.</p>
+        <h1>Backtesting</h1>
+        <p>Historical portfolio performance after trading costs, compared with SPY on the same dates.
+          This simulation is separate from the live forward record.</p>
       </div>
-      <label className="text-sm text-gray-300">Strategy
-        <select className="block mt-2 w-full xl:w-80 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2.5 text-white focus:ring-2 focus:ring-indigo-500"
+      <label className="text-sm text-gray-300 w-full sm:w-auto">Strategy
+        <select className="input block mt-1 w-full sm:w-80"
           value={selected} onChange={e => setSelected(e.target.value)}>
           {report.strategies.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}
         </select>
       </label>
-    </div>
+    </header>
 
-    {stale && <div role="alert" className="rounded-xl border border-red-800 bg-red-950/30 p-4 text-red-200 text-sm">
+    {stale && <div role="alert" className="rounded-md border border-red-800 bg-red-950/30 p-4 text-red-200 text-sm">
       <strong>Results need refreshing.</strong> Some data or evaluation files changed after this report was generated. These numbers belong to the saved run below.
     </div>}
-    <div className="rounded-xl border border-amber-800/70 bg-amber-950/20 px-5 py-4 text-sm text-amber-100 leading-relaxed">
+    <div className="rounded-md border border-amber-800/70 bg-amber-950/20 px-5 py-4 text-sm text-amber-100 leading-relaxed">
       <strong>Exploratory results.</strong> These models were developed using this historical period. Performance is not evidence of a verified live trading advantage.
       Sentiment coverage and other study limitations are listed below.
     </div>
-    <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-gray-300 rounded-xl border border-gray-800 px-5 py-3">
+    <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-gray-300 rounded-md border border-gray-800 px-5 py-3">
       <span>{report.evaluation.start} → {report.evaluation.end}</span>
       <span>{report.evaluation.sessions} trading sessions</span><span>Starting capital {money(cfg.initial_capital)}</span>
       <span>Costs: {cfg.commission_bps + cfg.slippage_bps} bps per side</span>
       <span>Risk-free assumption: {pct(cfg.annual_risk_free_rate)}</span>
     </div>
 
-    <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div className="card grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
       <Metric label="Net total return" value={pct(m.total_return)} note={`${money(m.final_equity)} ending value, after final liquidation`} />
       <Metric label="Sharpe ratio" value={num(m.sharpe)} note={`SPY: ${num(spy?.metrics.sharpe)}. ${ci ? `95% block-bootstrap interval: ${num(ci[0])} to ${num(ci[1])}` : "Undefined when excess-return volatility is zero"}`} />
       <Metric label="Maximum drawdown" value={pct(m.max_drawdown)} note={`SPY: ${pct(spy?.metrics.max_drawdown)}. Longest underwater period: ${m.max_drawdown_duration_sessions} sessions`} />
       <Metric label="Return minus SPY" value={points(m.excess_total_return)} note={`Percentage-point difference. SPY net return: ${pct(spy?.metrics.total_return)}`} />
     </div>
 
-    <details className="rounded-xl border border-gray-800 bg-gray-900/50 p-5">
+    <details className="rounded-md border border-gray-800 bg-gray-900/50 p-5">
       <summary className="cursor-pointer font-medium text-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400">How to read these results</summary>
       <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
         <div><dt className="font-medium text-gray-200">Return and CAGR</dt><dd className="mt-1 leading-relaxed text-gray-400">Net return measures the portfolio's total change after costs. CAGR expresses compound growth as an annual rate. A 10 pp advantage means a difference of ten percentage points.</dd></div>
@@ -116,9 +119,9 @@ export default function Backtesting() {
           <CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="date" minTickGap={60} tickFormatter={v => v.slice(0, 7)} />
           <YAxis width={65} tickFormatter={v => `$${(v / 1000).toFixed(0)}k`} domain={["auto", "auto"]} />
           <Tooltip contentStyle={chartTooltip} formatter={value => money(value)} /><Legend />
-          <Line name={strategy.name} dataKey="strategy" stroke="#818cf8" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-          {selected !== "spy" && <Line name="SPY buy and hold" dataKey="spy" stroke="#34d399" strokeDasharray="6 3" dot={false} isAnimationActive={false} />}
-          {selected !== "universe" && <Line name="Equal-weight universe" dataKey="universe" stroke="#fbbf24" strokeDasharray="2 3" dot={false} isAnimationActive={false} />}
+          <Line name={strategy.name} dataKey="strategy" stroke={LINES.strategy} strokeWidth={2} dot={false} isAnimationActive={false} />
+          {selected !== "spy" && <Line name="SPY buy and hold" dataKey="spy" stroke={LINES.spy} strokeDasharray="6 3" dot={false} isAnimationActive={false} />}
+          {selected !== "universe" && <Line name="Equal-weight universe" dataKey="universe" stroke={LINES.universe} strokeDasharray="2 3" dot={false} isAnimationActive={false} />}
         </LineChart></ResponsiveContainer>
       </div>
     </section>
@@ -126,12 +129,24 @@ export default function Backtesting() {
       <div className="h-44" role="img" aria-label={`Maximum peak-to-trough decline: ${pct(m.max_drawdown)}`}>
         <ResponsiveContainer width="100%" height="100%"><AreaChart data={chart}>
           <XAxis dataKey="date" minTickGap={70} tickFormatter={v => v.slice(0, 7)} /><YAxis tickFormatter={v => `${v.toFixed(0)}%`} width={60} />
-          <Tooltip contentStyle={chartTooltip} formatter={v => `${v.toFixed(2)}%`} /><ReferenceLine y={0} stroke="#6b7280" />
-          <Area name="Drawdown" dataKey="drawdown" stroke="#fb7185" fill="#fb7185" fillOpacity={.12} isAnimationActive={false} />
+          <Tooltip contentStyle={chartTooltip} formatter={v => `${v.toFixed(2)}%`} /><ReferenceLine y={0} stroke={LINES.spy} />
+          <Area name="Drawdown" dataKey="drawdown" stroke={LINES.drawdown} fill={LINES.drawdown} fillOpacity={.12} isAnimationActive={false} />
         </AreaChart></ResponsiveContainer></div>
     </section>
 
-    <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div className="grid lg:grid-cols-2 gap-5">
+      <section className="card"><h2 className="text-lg font-semibold">Could random selection do this?</h2>
+        <p className="text-sm text-gray-300 leading-relaxed mt-3">{nullResult.runs.toLocaleString()} random portfolios match the <strong>four-model ensemble's</strong> position count, exposure and rebalance schedule. This comparison always refers to that ensemble, regardless of the selected chart.</p>
+        <p className="mt-4 text-sm text-gray-300">Ensemble Sharpe percentile: <strong>{num(nullResult.reference_sharpe_percentile)} / 100</strong></p>
+        <p className="mt-2 text-sm text-gray-300">Random Sharpe, 5th / median / 95th percentile: {nullResult.sharpe_p05_p50_p95?.map(num).join(" / ") || "—"}</p>
+        <p className="mt-3 text-xs text-gray-400">A high percentile does not remove historical selection bias or replace a fresh test.</p>
+      </section>
+      <section className="card"><h2 className="text-lg font-semibold">Cost sensitivity · ensemble</h2>
+        <div className="overflow-x-auto mt-3" role="region" aria-label="Ensemble cost sensitivity" tabIndex={0}><table className="data-table"><caption className="sr-only">Four-model ensemble performance under different transaction cost assumptions.</caption><thead><tr><th scope="col">Cost per side</th><th scope="col">Net return</th><th scope="col">Sharpe</th></tr></thead>
+          <tbody>{report.cost_sensitivity.map(row => <tr key={row.one_way_cost_bps}><td>{row.one_way_cost_bps} bps</td><td>{pct(row.total_return)}</td><td>{num(row.sharpe)}</td></tr>)}</tbody></table></div>
+      </section>
+    </div>
+    <div className="card grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
       <Metric label="Annualized return (CAGR)" value={pct(m.cagr)} note={`Annualized volatility: ${pct(m.annual_volatility)}`} />
       <Metric label="Sortino / Calmar" value={`${num(m.sortino)} / ${num(m.calmar)}`} note="Return relative to downside variation / worst drawdown" />
       <Metric label="Average market exposure" value={pct(m.average_exposure)} note={`Costs paid: ${money(m.total_cost)} · ${strategy.trade_count.toLocaleString()} executions`} />
@@ -161,18 +176,6 @@ export default function Backtesting() {
       ].map(([label, value]) => <div key={label}><dt className="text-xs text-gray-400">{label}</dt><dd className="text-lg text-gray-100 mt-1 tabular-nums">{value}</dd></div>)}</dl>
     </section>}
 
-    <div className="grid lg:grid-cols-2 gap-5">
-      <section className="card"><h2 className="text-lg font-semibold">Could random selection do this?</h2>
-        <p className="text-sm text-gray-300 leading-relaxed mt-3">{nullResult.runs.toLocaleString()} random portfolios match the <strong>four-model ensemble's</strong> position count, exposure and rebalance schedule. This comparison always refers to that ensemble, regardless of the selected chart.</p>
-        <p className="mt-4 text-sm text-gray-300">Ensemble Sharpe percentile: <strong>{num(nullResult.reference_sharpe_percentile)} / 100</strong></p>
-        <p className="mt-2 text-sm text-gray-300">Random Sharpe, 5th / median / 95th percentile: {nullResult.sharpe_p05_p50_p95?.map(num).join(" / ") || "—"}</p>
-        <p className="mt-3 text-xs text-gray-400">A high percentile does not remove historical selection bias or replace a fresh test.</p>
-      </section>
-      <section className="card"><h2 className="text-lg font-semibold">Cost sensitivity · ensemble</h2>
-        <div className="overflow-x-auto mt-3" role="region" aria-label="Ensemble cost sensitivity" tabIndex={0}><table className="data-table"><caption className="sr-only">Four-model ensemble performance under different transaction cost assumptions.</caption><thead><tr><th scope="col">Cost per side</th><th scope="col">Net return</th><th scope="col">Sharpe</th></tr></thead>
-          <tbody>{report.cost_sensitivity.map(row => <tr key={row.one_way_cost_bps}><td>{row.one_way_cost_bps} bps</td><td>{pct(row.total_return)}</td><td>{num(row.sharpe)}</td></tr>)}</tbody></table></div>
-      </section>
-    </div>
     <details className="card"><summary className="cursor-pointer font-semibold text-gray-100">Methodology and study limitations</summary>
       <dl className="space-y-3 mt-4">{Object.entries(report.methodology).map(([key, value]) => <div key={key}>
         <dt className="text-sm font-medium capitalize text-gray-200">{key.replaceAll("_", " ")}</dt><dd className="text-sm text-gray-400 mt-1">{value}</dd>
@@ -183,7 +186,7 @@ export default function Backtesting() {
       <p className="text-sm text-gray-400 mt-2">Daily values and executions allow the portfolio calculations to be checked independently.</p>
       <div className="flex flex-wrap gap-3 mt-4">{[["metrics", "All metrics CSV"], ["daily", "Selected daily values CSV"], ["trades", "Selected trades CSV"], ["report", "Full report JSON"],
         ...(report.period_analysis?.available ? [["periods", "Period report JSON"]] : [])].map(([kind, label]) =>
-        <button key={kind} onClick={() => download(kind)} className="px-4 py-2 text-sm rounded-lg border border-gray-700 bg-gray-800 hover:bg-gray-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400">{label}</button>)}</div>
+        <button key={kind} onClick={() => download(kind)} className="btn-secondary">{label}</button>)}</div>
       {downloadError && <p role="alert" className="mt-3 text-sm text-red-300">{downloadError}</p>}
       <p className="text-xs text-gray-400 mt-5 break-all">Generated {report.generated_at.slice(0, 19).replace("T", " ")} UTC · Run {report.run_id}</p>
     </section>

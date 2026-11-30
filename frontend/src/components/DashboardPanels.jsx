@@ -96,11 +96,30 @@ export function AverageProbability({ api }) {
   );
 }
 
+// Running accuracy of the recorded model vs always-UP, from per-date cohorts.
+export function AccuracyTrend({ cohorts, height = "h-40" }) {
+  const points = cumulativeAccuracy(cohorts);
+  if (points.length < 2) return null;
+  return (
+    <div className={`mt-3 ${height}`} role="img" aria-label="Running accuracy of the live model and of always predicting UP, by forecast date">
+      <ResponsiveContainer>
+        <LineChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="date" hide />
+          <YAxis domain={["auto", "auto"]} tickFormatter={(v) => `${Math.round(v)}%`} tickLine={false} axisLine={false} width={36} />
+          <Tooltip contentStyle={tooltipStyle} formatter={(v) => pct(v)} />
+          <Line isAnimationActive={false} dataKey="model" name="Model" stroke={MODEL_LINE} strokeWidth={2} dot={false} />
+          <Line isAnimationActive={false} dataKey="alwaysUp" name="Always UP" stroke={BASELINE_LINE} strokeDasharray="4 3" dot={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 export function ForwardEvidence() {
   const { data, loading, error, refetch, isSlow } = useApi("/live-track-record?days=90");
   const evidence = data?.evidence;
   const m = evidence?.metrics;
-  const points = cumulativeAccuracy(evidence?.cohorts);
   return (
     <Panel id="forward-evidence" title="Live accuracy vs always-UP"
       action={<Link to="/track-record" className="text-xs text-indigo-300 hover:text-indigo-200">Forward results →</Link>}>
@@ -115,20 +134,7 @@ export function ForwardEvidence() {
             <div><dt className="text-xs text-gray-400">Difference</dt>
               <dd className="mt-1 text-2xl font-semibold tabular-nums">{m.accuracy_difference_pp >= 0 ? "+" : "−"}{Math.abs(m.accuracy_difference_pp).toFixed(1)}<span className="text-sm font-normal text-gray-400"> pts</span></dd></div>
           </dl>
-          {points.length > 1 && (
-            <div className="mt-3 h-28" role="img" aria-label="Running accuracy of the live model and of always predicting UP, by forecast date">
-              <ResponsiveContainer>
-                <LineChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-                  <CartesianGrid vertical={false} />
-                  <XAxis dataKey="date" hide />
-                  <YAxis domain={["auto", "auto"]} tickFormatter={(v) => `${Math.round(v)}%`} tickLine={false} axisLine={false} width={36} />
-                  <Tooltip contentStyle={tooltipStyle} formatter={(v) => pct(v)} />
-                  <Line isAnimationActive={false} dataKey="model" name="Model" stroke={MODEL_LINE} strokeWidth={2} dot={false} />
-                  <Line isAnimationActive={false} dataKey="alwaysUp" name="Always UP" stroke={BASELINE_LINE} strokeDasharray="4 3" dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+          <AccuracyTrend cohorts={evidence?.cohorts} height="h-28" />
           <p className="mt-2 text-xs text-gray-400">
             {m.rows.toLocaleString()} resolved forecasts on {evidence.resolved_forecast_dates} dates · {data.total_pending} pending.{" "}
             {evidence.intervals?.available

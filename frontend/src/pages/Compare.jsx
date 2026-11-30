@@ -240,7 +240,7 @@ function TickerCompare({ tickers }) {
               return (
                 <div
                   key={m.model_key}
-                  className="bg-gray-800/50 rounded-xl p-4 flex flex-col gap-2
+                  className="bg-gray-800/50 rounded-md p-4 flex flex-col gap-2
                              border border-gray-700"
                 >
                   <span
@@ -359,11 +359,11 @@ export default function Compare() {
 
   if (metricsError) {
     return (
-      <div className="space-y-8">
-        <h1 className="text-xl font-semibold text-white">Model Comparison</h1>
-        <XaiComparison />
+      <div className="mx-auto max-w-7xl space-y-8">
+        <header className="page-heading"><div><h1>Model comparison</h1></div></header>
         <DevelopmentComparison />
         <ResearchComparison />
+        <XaiComparison />
         <div className="card text-sm text-gray-400" role="alert">
           <p>The legacy model metrics could not be loaded. The independent research reports remain available above.</p>
           <button onClick={retryMetrics} className="btn-secondary mt-3">Retry historical metrics</button>
@@ -373,21 +373,23 @@ export default function Compare() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-7xl space-y-8">
 
-      {/* ── Page header ── */}
-      <div>
-        <h1 className="text-xl font-semibold text-white">Model Comparison</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Finance development, controlled news research and historical model comparisons
-        </p>
-      </div>
+      <header className="page-heading">
+        <div>
+          <h1>Model comparison</h1>
+          <p>
+            The research evidence in order of importance: whether the models beat simple baselines, whether news helps,
+            how the explanation methods compare, then the older saved model variants.
+          </p>
+        </div>
+      </header>
 
-      <XaiComparison />
       <DevelopmentComparison />
       <ResearchComparison />
+      <XaiComparison />
 
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm leading-relaxed text-amber-100">
+      <div className="rounded-md border border-amber-800 bg-amber-950 p-4 text-sm leading-relaxed text-amber-100">
         <strong>Historical model variants below:</strong> the saved 2023–2024 text inputs are zero.
         Differences between these older variants do not demonstrate a sentiment benefit.
         Their evaluation period was reused during development; the controlled news study above is a separate experiment.

@@ -239,12 +239,14 @@ export default function Settings() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-white">Settings</h1>
-        <p className="text-sm text-gray-500 mt-1">
+      <header className="page-heading">
+        <div>
+        <h1>Settings</h1>
+        <p>
           Preferences are saved to this browser, or to your account if you're signed in.
         </p>
-      </div>
+        </div>
+      </header>
 
       {/* ── Account ── */}
       <SectionCard

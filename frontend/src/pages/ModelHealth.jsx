@@ -6,8 +6,16 @@ const probability = (value) => Number.isFinite(value) ? (value * 100).toFixed(1)
 const percent = (value) => Number.isFinite(value) ? value.toFixed(1) + "%" : "—";
 const time = (value) => value ? new Date(value).toISOString().slice(0, 19).replace("T", " ") + " UTC" : "Unknown";
 const groupKey = (group) => [group.date, group.model_version, group.feature_version, group.calibration_method].join("|");
-function Metric({ label, value, note }) {
-  return <div className="card"><p className="text-xs text-gray-400">{label}</p><p className="text-2xl font-semibold mt-2 tabular-nums">{value}</p><p className="text-xs text-gray-400 mt-2">{note}</p></div>;
+// Operational status, deliberately not BUY/SELL colours: OK is neutral, Review is caution.
+function Status({ label, value, ok, note }) {
+  return (
+    <div>
+      <dt className="text-xs text-gray-400">{label}</dt>
+      <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
+      <dd className={`text-xs font-medium ${ok ? "text-gray-300" : "text-amber-300"}`}>{ok === null ? "Not checked" : ok ? "✓ OK" : "! Review"}</dd>
+      <dd className="mt-0.5 text-xs text-gray-400">{note}</dd>
+    </div>
+  );
 }
 function Distribution({ title, data }) {
   return <section className="card" aria-label={title}>
@@ -52,7 +60,7 @@ export default function ModelHealth() {
   }
   return <div className="max-w-7xl mx-auto space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-4">
-      <div className="max-w-2xl"><h1 className="text-xl font-semibold">Model health</h1><p className="text-sm text-gray-400 mt-2">Check saved inputs and probability spread for the live finance XGBoost model. Measure prediction success in <Link className="text-indigo-300 underline" to="/track-record">Forward results</Link>.</p></div>
+      <header className="page-heading max-w-2xl"><div><h1>Model health</h1><p>Operational checks on the live finance XGBoost model: did the daily collection run and do its inputs look normal? These are not accuracy scores; see <Link className="text-indigo-300 underline" to="/track-record">Forward results</Link> for those.</p></div></header>
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-xs text-gray-400">Monitoring window<select className="input block mt-1" value={days} onChange={(event) => { setDays(Number(event.target.value)); setSelection(""); setExportError(""); }}>
           {[7, 30, 90].map((value) => <option key={value} value={value}>{value} days</option>)}
@@ -67,7 +75,7 @@ export default function ModelHealth() {
     {exportError && <p role="alert" className="text-sm text-amber-300">{exportError}</p>}
     {!loading && !error && data?.available && <>
       <section className="card" aria-label="Collection freshness">
-        <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-medium">Collection freshness</h2><p className="text-sm text-gray-400 mt-2">Latest completed NYSE session: {data.latest_completed_session}. Latest recorded date in this window: {data.latest_recorded_date || "None"}.</p></div><span className="text-sm tabular-nums">{data.latest_session_coverage}/{data.expected_tickers} latest-session forecasts saved</span></div>
+        <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-medium">Collection freshness</h2><p className="text-sm text-gray-400 mt-2">Latest completed NYSE session: {data.latest_completed_session}. Latest recorded date in this window: {data.latest_recorded_date || "None"}.</p></div><div className="text-right"><p className="text-xl font-semibold tabular-nums">{data.latest_session_coverage}/{data.expected_tickers}</p><p className={`text-xs font-medium ${data.latest_session_coverage < data.expected_tickers ? "text-amber-300" : "text-gray-300"}`}>{data.latest_session_coverage < data.expected_tickers ? "! Incomplete" : "✓ Latest session saved"}</p><p className="text-xs text-gray-400">latest-session forecasts saved</p></div></div>
         {data.latest_session_coverage < data.expected_tickers && <p className="text-sm text-amber-200 mt-3">Latest-session collection is incomplete. {data.recording_window_open ? "The recording window is still open; the scheduled collector may still run." : "The recording window has closed. Missing forecasts cannot be recorded retrospectively."}</p>}
         <p className="text-xs text-gray-500 mt-3">Read-only check · {time(data.as_of)} · {data.records} saved forecasts across {data.forecast_dates} dates</p>
       </section>
@@ -78,11 +86,16 @@ export default function ModelHealth() {
             {data.groups.map((item) => <option key={groupKey(item)} value={groupKey(item)}>{item.date} · {item.recorded} records · model {item.model_version.slice(0, 8)} · features {item.feature_version.slice(-8)}</option>)}
           </select></label>
         </div>
-        <div className="grid sm:grid-cols-3 gap-4">
-          <Metric label="Snapshot coverage" value={group.recorded + "/" + group.expected} note={group.complete_cohort ? "All monitored tickers are represented." : "Partial snapshot; inspect missing coverage."} />
-          <Metric label="Records with input issues" value={group.reference_supported ? group.quality.input_problem_rows : "—"} note={group.reference_supported ? "Required model inputs that are missing or not finite." : "This model does not match the input reference."} />
-          <Metric label="Features to review" value={group.reference_supported ? group.range_review_count : "—"} note="Historical range checks; these are not accuracy scores." />
-        </div>
+        <dl className="card grid grid-cols-1 gap-5 sm:grid-cols-3">
+          <Status label="Snapshot coverage" value={group.recorded + "/" + group.expected} ok={group.complete_cohort}
+            note={group.complete_cohort ? "All monitored tickers are represented." : "Partial snapshot; inspect missing coverage."} />
+          <Status label="Records with input issues" value={group.reference_supported ? group.quality.input_problem_rows : "—"}
+            ok={group.reference_supported ? group.quality.input_problem_rows === 0 : null}
+            note={group.reference_supported ? "Required model inputs that are missing or not finite." : "This model does not match the input reference."} />
+          <Status label="Features to review" value={group.reference_supported ? group.range_review_count : "—"}
+            ok={group.reference_supported ? group.range_review_count === 0 : null}
+            note="Historical range checks; these are not accuracy scores." />
+        </dl>
         <section className="card" aria-label="Monitoring assessment">
           <h2 className="font-medium">What the checks mean</h2>
           {!group.reference_supported && <p className="text-sm text-amber-200 mt-3">The recorded model differs from the reference model. Input comparisons are unavailable for this group.</p>}

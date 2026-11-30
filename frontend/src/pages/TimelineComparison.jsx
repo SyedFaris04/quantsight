@@ -4,6 +4,7 @@ import {
   CartesianGrid, Legend, Line, LineChart, ReferenceArea, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { useApi } from "../hooks/useApi";
+import { accuracyFinding } from "../lib/timeline";
 
 // Validated against the dark card surface (dataviz validator: all checks pass).
 const COLOR = { 2015: "#8b5cf6", 2005: "#0d9488", baseline: "#7f8a99" };
@@ -354,6 +355,24 @@ function Crisis({ report, episodes }) {
   );
 }
 
+function Finding({ report }) {
+  const f = accuracyFinding(report.differences);
+  const xgb = report.crisis.arm_comparison.find((c) => c.candidate === "xgboost_sigmoid");
+  return (
+    <section aria-labelledby="finding-title" className="border-y border-gray-800 py-4">
+      <h2 id="finding-title" className="text-sm font-semibold">Key finding</h2>
+      <p className="mt-1 text-sm leading-relaxed max-w-4xl">
+        Training from 2005 instead of 2015 clearly changed test accuracy for {f.better + f.worse} of {f.models} served
+        models ({f.better} better, {f.worse} worse); for {f.couldBeZero} the difference could be zero.
+        {xgb && ` In the year-by-year walk-forward (${xgb.years[0]}–${xgb.years[xgb.years.length - 1]}), accuracy changed by ${signed(xgb.accuracy.difference, 2, 100)} points.`}
+      </p>
+      <p className="mt-1 text-xs text-gray-400">
+        Both versions were tested on the same {report.test_window.rows.toLocaleString()} rows ({report.test_window.start} to {report.test_window.end}). More history is not automatically better.
+      </p>
+    </section>
+  );
+}
+
 export default function TimelineComparison() {
   const { data, loading, error, refetch, isSlow } = useApi("/research/timeline-comparison");
   const report = data?.report;
@@ -381,13 +400,14 @@ export default function TimelineComparison() {
         <p className="card text-sm text-gray-400">The timeline comparison has not been generated on this server.</p>
       ) : (
         <>
-          <Training report={report} episodes={episodes} />
+          <Finding report={report} />
           <Quality report={report} />
+          <Crisis report={report} episodes={episodes} />
           <Calibration report={report} />
           <Agreement report={report} />
           <Trading report={report} />
           <Features report={report} />
-          <Crisis report={report} episodes={episodes} />
+          <Training report={report} episodes={episodes} />
           <Section id="limits" title="Limits of this comparison">
             <ul className="list-disc pl-5 space-y-1.5 text-sm text-gray-300">
               {report.limitations.map((l) => <li key={l}>{l}</li>)}

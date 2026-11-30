@@ -49,9 +49,9 @@ async def verify():
         assert await page.get_by_role('textbox', name='Message to AI Assistant').input_value() == 'Unsent draft survives navigation'
         await page.get_by_role('button', name='Close AI Assistant').click()
         headings = {}
-        expected_headings = {'/compare': 'Model Comparison', '/leaderboard': 'Model Leaderboard',
-                             '/track-record': 'Live Track Record', '/backtesting': 'Backtesting',
-                             '/portfolio': 'My Portfolio', '/game': 'Stock Prediction Game', '/settings': 'Settings'}
+        expected_headings = {'/compare': 'Model comparison', '/leaderboard': 'Model results',
+                             '/track-record': 'Forward results', '/backtesting': 'Backtesting',
+                             '/portfolio': 'Portfolio', '/game': 'Prediction quiz', '/settings': 'Settings'}
         for path, expected in expected_headings.items():
             await page.locator(f'a[href="{path}"]').first.click()
             await page.wait_for_url('**' + path)

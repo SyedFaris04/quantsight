@@ -80,7 +80,7 @@ function DataBadge({ variant }) {
     );
   }
   return (
-    <span className="text-xs px-2 py-0.5 rounded-full border bg-orange-900/30 text-orange-400 border-orange-800">
+    <span className="text-xs px-2 py-0.5 rounded-full border bg-gray-800 text-gray-300 border-gray-700">
       Ensemble
     </span>
   );
@@ -90,6 +90,9 @@ function DataBadge({ variant }) {
 
 export default function Leaderboard() {
   const { data: metricsRaw, loading, error } = useApi("/metrics");
+  // Always-UP accuracy on the saved test rows (tabular and sequence models use slightly different rows).
+  const { data: timeline } = useApi("/research/timeline-comparison");
+  const alwaysUp = Object.values(timeline?.report?.baselines?.always_up_accuracy || {}).map(v => v * 100);
 
   const [sortKey, setSortKey] = useState("accuracy");
   const [sortDir, setSortDir] = useState("desc");
@@ -126,8 +129,7 @@ export default function Leaderboard() {
   if (error) {
     return (
       <div className="flex flex-col items-center justify-center py-32 gap-4">
-        <span className="text-4xl">⚠️</span>
-        <p className="text-gray-400 text-sm text-center max-w-md">
+                <p className="text-gray-400 text-sm text-center max-w-md">
           Could not load model metrics. Make sure at least one{" "}
           <code className="text-indigo-400">train_*.py</code> script has been
           run and <code className="text-indigo-400">model_metrics.json</code> exists.
@@ -138,18 +140,16 @@ export default function Leaderboard() {
   }
 
   return (
-    <div className="space-y-6">
-
-      {/* ── Page header ── */}
-      <div>
-        <h1 className="text-xl font-semibold text-white flex items-center gap-2">
-          Model results
-        </h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Every model variant QuantSight has trained, ranked by test-set performance.
-          Click a column header to sort.
-        </p>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-6">
+      <header className="page-heading">
+        <div>
+          <h1>Model results</h1>
+          <p>
+            Every trained model variant, sorted by saved test-set metrics. Differences of a point or less are within noise;
+            compare each accuracy with always predicting UP before reading anything into the order.
+          </p>
+        </div>
+      </header>
 
       {/* ── Ranked table ── */}
       <div className="card !p-0 overflow-hidden">
@@ -184,16 +184,9 @@ export default function Leaderboard() {
               ) : (
                 <>
                   {ranked.map(m => (
-                    <tr
-                      key={m.key}
-                      className={m.rank === 1 ? "bg-indigo-600/5" : ""}
-                    >
+                    <tr key={m.key}>
                       <td className="text-center">
-                        <span
-                          className={`text-sm font-semibold ${
-                            m.rank === 1 ? "text-indigo-400" : "text-gray-500"
-                          }`}
-                        >
+                        <span className="text-sm text-gray-400">
                           #{m.rank}
                         </span>
                       </td>
@@ -223,13 +216,28 @@ export default function Leaderboard() {
                     </tr>
                   ))}
 
+                  {alwaysUp.length > 0 && (
+                    <tr>
+                      <td className="text-center"><span className="text-gray-400 text-xs">—</span></td>
+                      <th scope="row" className="text-left text-sm font-medium">Always predict UP</th>
+                      <td>
+                        <span className="text-xs px-2 py-0.5 rounded-full border border-dashed border-gray-600 text-gray-300">baseline</span>
+                      </td>
+                      <td className="text-center text-sm font-medium tabular-nums">
+                        {Math.min(...alwaysUp).toFixed(1)}–{Math.max(...alwaysUp).toFixed(1)}%
+                      </td>
+                      <td colSpan={COLUMNS.length - 1} className="text-xs text-gray-400">
+                        Accuracy only. The share of test days that actually went up.
+                      </td>
+                    </tr>
+                  )}
                   {/* Baseline reference row — not a ranked entry */}
                   <tr className="opacity-60">
                     <td className="text-center">
                       <span className="text-gray-700 text-xs">—</span>
                     </td>
                     <td>
-                      <span className="text-gray-500 text-sm italic">Random Guess</span>
+                      <span className="text-gray-400 text-sm italic">Random guess</span>
                     </td>
                     <td>
                       <span className="text-xs px-2 py-0.5 rounded-full border border-dashed border-gray-700 text-gray-600">
@@ -251,12 +259,11 @@ export default function Leaderboard() {
         </div>
       </div>
 
-      <p className="text-xs text-gray-600 px-1">
-        Chronological 2015–2023 train / 2023–2024 test split, purged walk-forward
-        cross-validation, no leakage. "Random Guess" is a fixed 50% reference floor
-        for binary classification, not a measured result — shown for scale, since
-        daily stock direction is a genuinely hard prediction problem where accuracy
-        in the low-50s is meaningful, not a bug.
+      <p className="text-xs text-gray-400 px-1 max-w-4xl leading-relaxed">
+        Chronological 2015–2023 train / 2023–2024 test split with purged walk-forward cross-validation.
+        "Always predict UP" is the real baseline: the share of test days that rose (lower bound for the
+        tabular models' 20,812 test rows, upper bound for the sequence models' 20,372 rows). "Random guess"
+        is a fixed 50% reference, not a measured result.
       </p>
     </div>
   );

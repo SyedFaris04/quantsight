@@ -73,7 +73,7 @@ export default function ResearchComparison() {
           </table>
         </div>
         <p className="mt-3 text-xs leading-relaxed text-gray-400">The constant baseline uses the training-period UP frequency. Always predicting UP scores {percent(r.always_up_accuracy)} accuracy. Balanced accuracy weighs UP and DOWN equally.</p>
-        <div className="mt-5 rounded-xl border border-gray-700 bg-gray-950/60 p-4">
+        <div className="mt-5 rounded-md border border-gray-700 bg-gray-950/60 p-4">
           <h3 className="text-sm font-semibold text-white">FinBERT versus VADER</h3>
           <p className="mt-2 text-sm text-gray-300">{interpretation}</p>
           <p className="mt-2 text-xs leading-relaxed text-gray-400">Brier improvement: {score(paired.brier_improvement)} · 95% block-bootstrap interval: [{score(low)}, {score(high)}]. Positive values favor FinBERT. These intervals are exploratory and do not correct for multiple comparisons.</p>
