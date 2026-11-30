@@ -106,7 +106,12 @@ def backtest(predictions, features):
     spy = simulate(prices, None, config, start, end, mode='spy', record_trades=False)
     model = simulate(prices, predictions, config, start, end, record_trades=False)
     benchmark = spy['daily']['return'].to_numpy()
+    # Weekly-spaced equity points (plus the last session) for the dashboard growth chart.
+    keep = sorted(set(range(0, len(model['daily']), 5)) | {len(model['daily']) - 1})
+    curve = [{'date': model['daily']['date'].iloc[i], 'ensemble': float(model['daily']['equity'].iloc[i]),
+              'spy': float(spy['daily']['equity'].iloc[i])} for i in keep]
     return {'evaluation': {'start': str(start.date()), 'end': str(end.date()), 'sessions': len(sessions)},
+            'curve': curve,
             'config': {'commission_bps': config.commission_bps, 'slippage_bps': config.slippage_bps,
                        'top_n': config.top_n, 'annual_risk_free_rate': config.annual_risk_free_rate},
             'ensemble': performance_metrics(model['daily'], config, benchmark),

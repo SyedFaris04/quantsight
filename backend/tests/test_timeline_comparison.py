@@ -123,6 +123,11 @@ class TimelineComparisonBuildTests(unittest.TestCase):
             self.assertEqual(set(entry['models']), set(MODELS))
             self.assertIn('ensemble', entry['backtest'])
             self.assertIn('spy', entry['backtest'])
+            curve = entry['backtest']['curve']
+            self.assertEqual(curve[0]['date'], entry['backtest']['evaluation']['start'])
+            self.assertEqual(curve[-1]['date'], entry['backtest']['evaluation']['end'])
+            self.assertEqual([p['date'] for p in curve], sorted(p['date'] for p in curve))
+            self.assertAlmostEqual(curve[-1]['ensemble'] / 100_000 - 1, entry['backtest']['ensemble']['total_return'], places=6)
             self.assertEqual(len(entry['shap']['xgb_finance']), 2)
             self.assertIn('lstm_seeds', entry['models']['lstm_finance'])
         self.assertEqual(report['timelines']['2005']['training']['episodes_included'], ['e'])
