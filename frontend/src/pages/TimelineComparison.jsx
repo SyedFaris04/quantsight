@@ -44,9 +44,9 @@ function Section({ id, title, intro, children }) {
 
 function ModelPicker({ value, onChange, options = Object.keys(MODELS), id }) {
   return (
-    <label className="text-sm text-gray-300 flex items-center gap-2" htmlFor={id}>
+    <label className="text-sm text-gray-300 flex flex-wrap items-center gap-2 max-w-full" htmlFor={id}>
       Model
-      <select id={id} className="input py-1" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select id={id} className="input py-1 min-w-0 max-w-full" value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((m) => <option key={m} value={m}>{MODELS[m]}</option>)}
       </select>
     </label>

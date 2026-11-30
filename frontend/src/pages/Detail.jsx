@@ -124,7 +124,15 @@ function ChartTooltip({ active, payload, label, showSignal }) {
   );
 }
 
-function ScoreBar({ label, score, color }) {
+function ScoreBar({ label, score, covered = true }) {
+  if (!covered) {
+    return (
+      <div className="flex items-center justify-between text-xs">
+        <span className="text-gray-400 font-medium">{label}</span>
+        <span className="text-gray-400">Not covered for this ticker</span>
+      </div>
+    );
+  }
   const pct    = Math.min(Math.max(score ?? 50, 0), 100);
   const signal = pct >= 60 ? "Bullish" : pct <= 40 ? "Bearish" : "Neutral";
   const sc     = pct >= 60 ? "text-green-400" : pct <= 40 ? "text-red-400" : "text-gray-400";
@@ -147,29 +155,60 @@ function ScoreBar({ label, score, color }) {
   );
 }
 
-function ModelSignalCard({ model }) {
-  const meta  = MODEL_META[model.model_key] || {};
-  const isBuy = model.signal_label === "BUY";
-  const conf  = savedProbabilityUp(model);
+const voteCount = (e) => {
+  const votes = (e?.models || []).filter(m => ["BUY", "SELL"].includes(m.signal_label));
+  const same = votes.filter(m => m.signal_label === e.overall_signal).length;
+  return e?.overall_signal === "HOLD" || !votes.length ? `${votes.length} models, split` : `${same} of ${votes.length} vote ${e.overall_signal}`;
+};
+
+function ModelVotes({ models }) {
   return (
-    <div className="bg-gray-800/60 rounded-md p-3 border border-gray-700 flex flex-col gap-2">
-      <div className="flex items-center gap-1.5">
-        
-        <span className="text-xs font-medium" style={{ color: meta.color }}>
-          {meta.label}
-        </span>
-      </div>
-      <span className={`text-lg font-bold ${isBuy ? "text-green-400" : "text-red-400"}`}>
-        {isBuy ? "▲ BUY" : "▼ SELL"}
-      </span>
-      <div className="w-full bg-gray-700 rounded-full h-1">
-        <div
-          className={`h-1 rounded-full ${isBuy ? "bg-green-500" : "bg-red-500"}`}
-          style={{ width: `${conf ?? 0}%` }}
-        />
-      </div>
-      <span className="text-xs text-gray-500">{conf == null ? "P(UP) unavailable" : `${conf.toFixed(1)}% P(UP)`}</span>
-    </div>
+    <section className="card" aria-labelledby="model-votes-title">
+      <SectionTitle sub="Each model's saved vote and its P(up). Agreement between models is not accuracy.">
+        <span id="model-votes-title">Model votes</span>
+      </SectionTitle>
+      <table className="data-table">
+        <thead><tr><th scope="col">Model</th><th scope="col">Vote</th><th scope="col" className="!text-right">P(up)</th></tr></thead>
+        <tbody>
+          {(models || []).map(m => {
+            const meta = MODEL_META[m.model_key] || {};
+            const conf = savedProbabilityUp(m);
+            return (
+              <tr key={m.model_key}>
+                <th scope="row" className="text-left font-normal">
+                  <span className="inline-block w-2 h-2 rounded-full mr-2 align-middle" style={{ background: meta.color }} aria-hidden="true" />
+                  {meta.label || m.model_label}
+                </th>
+                <td><span className={`font-medium ${m.signal_label === "BUY" ? "text-green-400" : "text-red-400"}`}>{m.signal_label === "BUY" ? "▲ BUY" : "▼ SELL"}</span></td>
+                <td className="text-right">{conf == null ? "—" : `${conf.toFixed(1)}%`}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+function TrustPanel({ reliability: rel }) {
+  return (
+    <section className="card" aria-labelledby="trust-title">
+      <SectionTitle sub="How often this agreement level was right on the saved test period">
+        <span id="trust-title">How much to trust this signal</span>
+      </SectionTitle>
+      {rel ? (
+        <>
+          <dl className="flex flex-wrap gap-x-10 gap-y-3">
+            <div><dt className="text-xs text-gray-400">{rel.level} agreement was right</dt><dd className="mt-0.5 text-2xl font-semibold tabular-nums">{rel.historical_accuracy}%</dd></div>
+            <div><dt className="text-xs text-gray-400">Share of test predictions at this level</dt><dd className="mt-0.5 text-2xl font-semibold tabular-nums">{rel.coverage}%</dd></div>
+          </dl>
+          <p className="mt-3 text-sm text-gray-300 leading-relaxed">{rel.statement}</p>
+          <p className="mt-2 text-xs text-gray-400">Historical test-period figure for the four saved models, not a forecast of this signal&apos;s outcome.</p>
+        </>
+      ) : (
+        <p className="text-sm text-gray-400">No historical reliability figure is available for this agreement level.</p>
+      )}
+    </section>
   );
 }
 
@@ -180,7 +219,7 @@ function EvaluativePanel({ explanation }) {
   const bull = explanation?.bull_case || [];
   const bear = explanation?.bear_case || [];
   const cfs  = explanation?.counterfactuals || [];
-  if (!bull.length && !bear.length && !explanation?.reliability) return null;
+  if (!bull.length && !bear.length && !explanation?.verdict) return null;
 
   const Case = ({ title, points, tone }) => (
     <div className={`rounded-md border p-4 flex flex-col gap-3 ${
@@ -206,26 +245,11 @@ function EvaluativePanel({ explanation }) {
     </div>
   );
 
-  const rel = explanation?.reliability;
-  const relTone = rel?.level === "Strong" ? "text-green-300 border-gray-800"
-                : rel?.level === "Moderate" ? "text-amber-300 border-gray-800"
-                : "text-gray-300 border-gray-700 bg-gray-800/40";
-
   return (
     <div className="card flex flex-col gap-4">
       <SectionTitle sub="Rule-based indicator evidence for and against the saved signal. These summaries are not model feature attributions.">
         Bull Case vs Bear Case
       </SectionTitle>
-
-      {rel && (
-        <div className={`rounded-md border px-4 py-3 ${relTone}`}>
-          <div className="flex items-center justify-between gap-3 mb-1">
-            <p className="text-sm font-medium">How much to trust this signal</p>
-            <span className="text-sm font-bold tabular-nums">{rel.historical_accuracy}%</span>
-          </div>
-          <p className="text-xs leading-relaxed opacity-90">{rel.statement}</p>
-        </div>
-      )}
 
       {explanation.verdict && (
         <div className="rounded-md border border-gray-800 px-4 py-3">
@@ -727,7 +751,7 @@ export default function Detail() {
           <p className="text-sm text-gray-400 mt-0.5">Saved votes and explanations from all four models</p>
         </div>
         {explanation && !explLoading && (
-          <dl className="flex gap-8 text-sm">
+          <dl className="flex flex-wrap gap-x-8 gap-y-3 text-sm">
             <div>
               <dt className="text-xs text-gray-400">Consensus</dt>
               <dd className={`mt-0.5 text-xl font-semibold ${signalStyle(explanation.overall_signal).color}`}>
@@ -741,6 +765,12 @@ export default function Detail() {
             <div>
               <dt className="text-xs text-gray-400">Agreement</dt>
               <dd className="mt-0.5 text-xl font-semibold">{explanation.agreement_level}</dd>
+              <dd className="text-xs text-gray-400">{voteCount(explanation)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-gray-400">Signal date</dt>
+              <dd className="mt-0.5 text-xl font-semibold font-mono">{String(explanation.date || "—").slice(0, 10)}</dd>
+              <dd className="text-xs text-amber-300">Historical · agreement is not accuracy</dd>
             </div>
           </dl>
         )}
@@ -771,6 +801,13 @@ export default function Detail() {
         ? <div className="h-20 bg-gray-900 rounded-md border border-gray-800 animate-pulse" />
         : <AgreementBanner explanation={explanation} />
       }
+
+      {!explLoading && explanation && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <ModelVotes models={explanation.models} />
+          <TrustPanel reliability={explanation.reliability} />
+        </div>
+      )}
 
       {/* ══ Row 1 — Chart + Signal contribution ═══════════════════════════ */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -918,7 +955,7 @@ export default function Detail() {
         {/* ── Signal contribution ── */}
         <div className="card flex flex-col gap-5">
           <SectionTitle sub="Rule-based summaries and average model P(UP); these are not feature attributions">
-            Indicator & Model Summary
+            Indicator summary
           </SectionTitle>
 
           {explLoading ? (
@@ -930,18 +967,10 @@ export default function Detail() {
           ) : explanation ? (
             <>
               <ScoreBar label="Technical Indicators" score={explanation.technical_score} />
-              <ScoreBar label="Sentiment (GDELT+WSB)" score={explanation.sentiment_score} />
-              <ScoreBar label="Emotion (WSB/GoEmotions)" score={explanation.emotion_score} />
+              <ScoreBar label="Sentiment (GDELT+WSB)" score={explanation.sentiment_score} covered={explanation.sentiment_observed !== false} />
+              <ScoreBar label="Emotion (WSB/GoEmotions)" score={explanation.emotion_score} covered={explanation.emotion_observed !== false} />
               <ScoreBar label="Average Model P(UP)"    score={explanation.model_score} />
-
-              <div className="border-t border-gray-800 pt-4">
-                <p className="section-title">4 Model Signals</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {explanation.models?.map(m => (
-                    <ModelSignalCard key={m.model_key} model={m} />
-                  ))}
-                </div>
-              </div>
+              <p className="text-xs text-gray-400">Positions on a 0–100 scale from rule-based summaries; they are not calibrated probabilities.</p>
             </>
           ) : (
             <p className="text-gray-600 text-sm text-center py-8">No explanation data</p>
@@ -1016,14 +1045,18 @@ export default function Detail() {
         <SentimentImpactCard models={explanation.models} ticker={ticker} />
       )}
 
-      {explanation?.sentiment_signals?.length > 0 && (
+      {explanation && (
         <div className="card">
           <SectionTitle sub="News and social media sentiment from GDELT and Reddit WSB">
             Sentiment Analysis
           </SectionTitle>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {explanation.sentiment_signals.map(s => <SentimentCard key={s.source} signal={s} />)}
-          </div>
+          {explanation.sentiment_signals?.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {explanation.sentiment_signals.map(s => <SentimentCard key={s.source} signal={s} />)}
+            </div>
+          ) : (
+            <p className="text-sm text-gray-400">Not covered for this ticker: no news articles or Reddit posts on the latest saved date. This is missing data, not neutral sentiment.</p>
+          )}
         </div>
       )}
 

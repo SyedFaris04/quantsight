@@ -602,7 +602,7 @@ export default function TrackRecord() {
                   : "—",
                 r.resolved ? (
                   <span
-                    className={r.correct ? "text-emerald-300" : "text-rose-300"}
+                    className={r.correct ? "text-green-300" : "text-red-300"}
                   >
                     {r.correct ? "Correct" : "Incorrect"}
                   </span>

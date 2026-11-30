@@ -7,6 +7,8 @@ import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useApi } from "../hooks/useApi";
 import { companyName } from "../data/companyNames";
+import { SECTORS, sectorOf } from "../data/sectors";
+import { Risk, Signal, pct } from "../components/finance";
 
 // ── Model column definitions ───────────────────────────────────────────────────
 const MODEL_COLS = [
@@ -25,21 +27,6 @@ const METRICS_KEY_MAP = {
 };
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
-
-const SIGNAL_STYLE = { BUY: "text-green-400", SELL: "text-red-400", HOLD: "text-amber-300" };
-const ARROW = { BUY: "▲", SELL: "▼", HOLD: "◆" };
-
-// Text label always present; colour only reinforces it.
-function Signal({ value }) {
-  if (!value || value === "N/A") return <span className="text-gray-500">—</span>;
-  return (
-    <span className={`font-medium ${SIGNAL_STYLE[value] || ""}`}>
-      <span aria-hidden="true" className="text-[10px] mr-1">{ARROW[value]}</span>{value}
-    </span>
-  );
-}
-
-const pct = (v) => (v == null ? "—" : `${Number(v).toFixed(1)}%`);
 
 function SortHeader({ col, label, sortCol, sortDir, onSort, align = "left" }) {
   const active = sortCol === col;
@@ -66,6 +53,9 @@ function Segmented({ label, options, value, onChange, disabled }) {
   );
 }
 
+// Latest saved date across the four model signals (all 2024-12-20 in the current snapshot).
+const signalDate = (row) => Object.values(row.signals || {}).map(s => s?.date).filter(Boolean).sort().pop() || "—";
+
 // ── Main Component ─────────────────────────────────────────────────────────────
 
 export default function Overview() {
@@ -75,6 +65,7 @@ export default function Overview() {
   const [search,       setSearch]       = useState("");
   const [filterSignal, setFilterSignal] = useState("ALL");
   const [filterAgree,  setFilterAgree]  = useState("ALL");
+  const [sector,       setSector]       = useState("ALL");
   const [sortCol,      setSortCol]      = useState("ticker");
   const [sortDir,      setSortDir]      = useState("asc");
   const [liveMode,     setLiveMode]     = useState(false);
@@ -161,6 +152,7 @@ export default function Overview() {
     if (search.trim())          out = out.filter(r => `${r.ticker} ${companyName(r.ticker)}`.toLowerCase().includes(search.trim().toLowerCase()));
     if (filterSignal !== "ALL") out = out.filter(r => r.overall_signal === filterSignal);
     if (!liveMode && filterAgree !== "ALL") out = out.filter(r => r.agreement_level === filterAgree);
+    if (sector !== "ALL")       out = out.filter(r => sectorOf(r.ticker) === sector);
     out.sort((a, b) => {
       const av = sortCol === "confidence" ? a.overall_confidence : sortCol === "signal" ? a.overall_signal : a.ticker;
       const bv = sortCol === "confidence" ? b.overall_confidence : sortCol === "signal" ? b.overall_signal : b.ticker;
@@ -169,7 +161,7 @@ export default function Overview() {
       return 0;
     });
     return out;
-  }, [displayRows, search, filterSignal, filterAgree, sortCol, sortDir, liveMode]);
+  }, [displayRows, search, filterSignal, filterAgree, sector, sortCol, sortDir, liveMode]);
 
   function toggleSort(col) {
     if (sortCol === col) setSortDir(d => d === "asc" ? "desc" : "asc");
@@ -235,6 +227,11 @@ export default function Overview() {
           value={search} onChange={e => setSearch(e.target.value)} />
         <Segmented label="Filter by signal" options={["ALL", "BUY", "SELL", "HOLD"]} value={filterSignal} onChange={setFilterSignal} />
         {!liveMode && <Segmented label="Filter by agreement" options={["ALL", "Strong", "Moderate", "Mixed"]} value={filterAgree} onChange={setFilterAgree} />}
+        <label className="sr-only" htmlFor="market-sector">Filter by sector</label>
+        <select id="market-sector" className="input py-1.5" value={sector} onChange={e => setSector(e.target.value)}>
+          <option value="ALL">All sectors</option>
+          {SECTORS.map(x => <option key={x} value={x}>{x}</option>)}
+        </select>
         <span className="sm:ml-auto text-xs text-gray-400" aria-live="polite">{filtered.length} of {rows.length} instruments</span>
       </div>
 
@@ -245,7 +242,8 @@ export default function Overview() {
       ) : filtered.length === 0 ? (
         <p className="py-10 text-sm text-gray-400">No instruments match these filters.</p>
       ) : (
-        <div className="overflow-x-auto border border-gray-800 rounded-md">
+        <>
+        <div className="hidden md:block overflow-x-auto border border-gray-800 rounded-md">
           <table className="data-table min-w-[56rem]">
             <caption className="sr-only">Saved model votes per instrument</caption>
             <thead className="bg-gray-900">
@@ -265,6 +263,7 @@ export default function Overview() {
                     ))}
                     <th scope="col">Agreement</th>
                     <th scope="col">Risk</th>
+                    <th scope="col">Signal date</th>
                   </>
                 )}
               </tr>
@@ -275,6 +274,7 @@ export default function Overview() {
                   <th scope="row" className="text-left">
                     <Link to={`/detail/${row.ticker}`} className="font-mono font-medium text-white hover:text-indigo-300">{row.ticker}</Link>
                     <span className="block text-xs font-normal text-gray-400">{companyName(row.ticker)}</span>
+                    <span className="block text-[11px] font-normal text-gray-500">{sectorOf(row.ticker)}</span>
                   </th>
                   <td><Signal value={row.overall_signal} /></td>
                   <td className="text-right">{pct(row.overall_confidence)}</td>
@@ -288,15 +288,14 @@ export default function Overview() {
                         const s = row.signals?.[m.key];
                         return (
                           <td key={m.key} className="text-right whitespace-nowrap">
-                            <Signal value={s?.signal_label} />
+                            <Signal value={s?.signal_label} className="text-xs" />
                             <span className="ml-2 text-gray-400">{pct(s?.confidence)}</span>
                           </td>
                         );
                       })}
-                      <td>{row.agreement_level || "—"}</td>
-                      <td className={row.risk_level === "High" ? "text-red-300" : row.risk_level === "Medium" ? "text-amber-300" : "text-gray-300"}>
-                        {row.risk_level || "—"}
-                      </td>
+                      <td className="font-medium">{row.agreement_level || "—"}</td>
+                      <td><Risk value={row.risk_level} /></td>
+                      <td className="text-gray-400 whitespace-nowrap">{signalDate(row)}</td>
                     </>
                   )}
                 </tr>
@@ -304,6 +303,41 @@ export default function Overview() {
             </tbody>
           </table>
         </div>
+        <ul className="md:hidden divide-y divide-gray-800 border-y border-gray-800" aria-label="Instruments">
+          {filtered.map(row => (
+            <li key={row.ticker} className="py-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <Link to={`/detail/${row.ticker}`} className="font-mono font-medium text-white hover:text-indigo-300">{row.ticker}</Link>
+                  <p className="text-xs text-gray-400 truncate">{companyName(row.ticker)}</p>
+                </div>
+                <div className="text-right">
+                  <Signal value={row.overall_signal} />
+                  <p className="text-xs text-gray-400 tabular-nums">{liveMode ? "Direction P" : "P(up)"} {pct(row.overall_confidence)}</p>
+                </div>
+              </div>
+              {liveMode ? (
+                <p className={`mt-1 text-xs ${row.is_live ? "text-gray-400" : "text-amber-300"}`}>
+                  {row.is_live ? `Data close ${row.live_date} · target close ${row.target_date}` : row.live_error}
+                </p>
+              ) : (
+                <details className="mt-1 text-xs">
+                  <summary className="text-gray-400">{row.agreement_level || "—"} agreement · {row.risk_level || "—"} risk · {sectorOf(row.ticker)}</summary>
+                  <dl className="mt-2 grid grid-cols-2 gap-2">
+                    {MODEL_COLS.map(m => (
+                      <div key={m.key}>
+                        <dt className="text-gray-400">{m.short} {m.sub === "Finance" ? "finance" : "+ sentiment"}</dt>
+                        <dd><Signal value={row.signals?.[m.key]?.signal_label} className="text-xs" /> <span className="text-gray-400">{pct(row.signals?.[m.key]?.confidence)}</span></dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="mt-2 text-gray-400">Signal date {signalDate(row)}</p>
+                </details>
+              )}
+            </li>
+          ))}
+        </ul>
+        </>
       )}
 
       {!liveMode && (

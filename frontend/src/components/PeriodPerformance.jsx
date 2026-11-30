@@ -1,6 +1,6 @@
 const pct = value => `${(value * 100).toFixed(2)}%`;
 const points = value => `${value > 0 ? "+" : ""}${(value * 100).toFixed(2)} pp`;
-const tone = value => value > 1e-12 ? "text-emerald-300" : value < -1e-12 ? "text-rose-300" : "text-gray-300";
+const tone = value => value > 1e-12 ? "text-green-300" : value < -1e-12 ? "text-red-300" : "text-gray-300";
 
 function PeriodTable({ rows, name, strategyName }) {
   return <div className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"

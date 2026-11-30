@@ -23,20 +23,34 @@ numbers carefully, so prefer tables to decoration.
 - Weights are 400, 500 and 600.
 - Numbers always use `tabular-nums`.
 
+### Themes
+
+- There are two themes, dark (the default) and light. The top-bar button
+  switches between them, the choice is saved per browser, and a script in
+  `index.html` applies it before first paint.
+- The `gray`, `white`, `indigo`, `green`, `red` and `amber` Tailwind scales read
+  CSS variables defined at the top of `src/index.css`, so pages never need
+  theme-specific classes.
+- Each shade keeps its role in both themes. For example, `gray-900` is always
+  the surface, `gray-400` is always secondary text, and `green-400` is always
+  BUY text. Light mode re-steps the shades for contrast.
+- Never hard-code a hex colour for text, surfaces or borders. Chart series
+  colours must be readable on both surfaces, at 3:1 contrast or better.
+
 ### Neutrals
 
-Warm graphite, tinted rather than pure black or white:
-
-| Role | Colour |
-|---|---|
-| Page | `gray-950` `#111214` |
-| Surface | `gray-900` `#18191c` |
-| Lines | `gray-800` `#26282c` |
-| Text | `white` → `#ebe9e6` |
+| Role | Dark | Light |
+|---|---|---|
+| Page (`gray-950`) | `#111214` | `#F5F6F8` |
+| Surface (`gray-900`) | `#18191C` | `#FFFFFF` |
+| Lines (`gray-800`) | `#26282C` | `#E1E4E8` |
+| Secondary text (`gray-400`) | `#A3A5AA` | `#626A75` |
+| Text (`white`) | `#EBE9E6` | `#20242B` |
 
 ### Accent
 
-One accent, blue `#6ea0f2` (the remapped `indigo` scale). It is used only for:
+One accent, the remapped `indigo` scale: `#6EA0F2` in dark and `#315FAD` in
+light. It is used only for:
 - links
 - the selected state
 - focus outlines

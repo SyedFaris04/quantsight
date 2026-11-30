@@ -52,8 +52,8 @@ export default function FeatureAttribution({ ticker }) {
         </div> : ready ? <>
           <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-400">
             <span>Saved input: <strong className="text-gray-200">{data.date}</strong></span>
-            <span>Direction: <strong className={data.direction === "BUY" ? "text-emerald-400" : "text-red-400"}>{data.direction}</strong></span>
-            <span className="text-emerald-400">✓ Output reconstruction verified</span>
+            <span>Direction: <strong className={data.direction === "BUY" ? "text-green-400" : "text-red-400"}>{data.direction}</strong></span>
+            <span className="text-green-400">✓ Output reconstruction verified</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[["Raw model P(UP)", percent(data.raw_probability_up)],
@@ -73,11 +73,11 @@ export default function FeatureAttribution({ ticker }) {
             {bars.map((item) => <div key={item.feature}>
               <div className="flex justify-between gap-2 text-xs mb-1">
                 <span className="text-gray-300 break-words">{label(item.feature)}</span>
-                <span className={`font-mono shrink-0 ${item.contribution >= 0 ? "text-emerald-400" : "text-red-400"}`}>{signed(item.contribution)}</span>
+                <span className={`font-mono shrink-0 ${item.contribution >= 0 ? "text-green-400" : "text-red-400"}`}>{signed(item.contribution)}</span>
               </div>
               <div className="relative h-3 rounded bg-gray-900 overflow-hidden" aria-hidden="true">
                 <div className="absolute left-1/2 h-full w-px bg-gray-600" />
-                <div className={`absolute h-full rounded ${item.contribution >= 0 ? "bg-emerald-500" : "bg-red-400"}`}
+                <div className={`absolute h-full rounded ${item.contribution >= 0 ? "bg-green-500" : "bg-red-400"}`}
                   style={{ width: `${Math.abs(item.contribution) / max * 50}%`,
                     left: item.contribution >= 0 ? "50%" : `${50 - Math.abs(item.contribution) / max * 50}%` }} />
               </div>

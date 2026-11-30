@@ -12,11 +12,12 @@
  */
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useApi } from "../hooks/useApi";
 import { dailyQuoteProfit } from "../data/portfolioMath";
 import { companyName } from "../data/companyNames";
 import { useAuth } from "../context/AuthContext";
+import { Signal } from "../components/finance";
 import { supabase } from "../lib/supabaseClient";
 
 // ── Storage helpers ────────────────────────────────────────────────────────────
@@ -38,19 +39,9 @@ function savePortfolio(holdings) {
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
-function SectionTitle({ children, sub }) {
-  return (
-    <div className="mb-4">
-      <h2 className="text-base font-semibold text-white">{children}</h2>
-      {sub && <p className="text-xs text-gray-500 mt-0.5">{sub}</p>}
-    </div>
-  );
-}
-
 // Single holding row — fetches its own real-time price + signal
 function HoldingRow({ holding, onRemove, onStats }) {
   const { ticker, shares, buyPrice } = holding;
-  const navigate = useNavigate();
 
   const { data: priceData,  error: priceError } = useApi(`/realtime/${ticker}`, [ticker]);
   const { data: explanation, error: explError } = useApi(`/explain/${ticker}`,  [ticker]);
@@ -75,203 +66,97 @@ function HoldingRow({ holding, onRemove, onStats }) {
   }, [ticker, currentPrice, value, plAmt, priceData?.change_pct, isLive, buyPrice, shares, onStats]);
 
   return (
-    <tr className="hover:bg-gray-800/30 transition-colors">
-      {/* Ticker */}
-      <td className="py-3 px-4 border-b border-gray-800/50">
-        <button
-          onClick={() => navigate(`/detail/${ticker}`)}
-          className="text-left hover:text-indigo-400 transition-colors"
-        >
-          <div className="font-bold text-white font-mono">{ticker}</div>
-          {companyName(ticker) && (
-            <div className="text-xs text-gray-500 font-normal">{companyName(ticker)}</div>
-          )}
-        </button>
-      </td>
-
-      {/* Shares */}
-      <td className="py-3 px-4 border-b border-gray-800/50 text-gray-300">
-        {shares}
-      </td>
-
-      {/* Buy price */}
-      <td className="py-3 px-4 border-b border-gray-800/50 text-gray-400 font-mono">
-        ${buyPrice.toFixed(2)}
-      </td>
-
-      {/* Current price */}
-      <td className="py-3 px-4 border-b border-gray-800/50 font-mono">
+    <tr>
+      <th scope="row" className="text-left">
+        <Link to={`/detail/${ticker}`} className="font-mono font-medium text-white hover:text-indigo-300">{ticker}</Link>
+        <span className="block text-xs font-normal text-gray-400">{companyName(ticker)}</span>
+      </th>
+      <td className="text-right">{shares}</td>
+      <td className="text-right text-gray-300">${buyPrice.toFixed(2)}</td>
+      <td className="text-right whitespace-nowrap">
         {currentPrice != null ? (
-          <div className="flex flex-col gap-0.5">
-            <div className="flex items-center gap-1.5">
-              <span className="text-white">${currentPrice.toFixed(2)}</span>
-              {isLive
-                ? <span className="text-xs px-1.5 py-0.5 rounded-full bg-green-900/40 text-green-400 border border-green-800">● live</span>
-                : <span className="text-xs px-1.5 py-0.5 rounded-full bg-gray-800 text-gray-500 border border-gray-700">hist</span>
-              }
-            </div>
+          <>
+            ${currentPrice.toFixed(2)}
+            <span className={`ml-1.5 text-[11px] ${isLive ? "text-green-400" : "text-gray-400"}`}>{isLive ? "live" : "Dec 2024"}</span>
             {priceData?.change_pct != null && (
-              <span className={`text-xs ${priceData.change_pct >= 0 ? "text-green-500" : "text-red-500"}`}>
+              <span className={`block text-xs ${priceData.change_pct >= 0 ? "text-green-400" : "text-red-400"}`}>
                 {priceData.change_pct >= 0 ? "+" : ""}{priceData.change_pct}% today
               </span>
             )}
-          </div>
-        ) : priceError ? (
-          <span className="text-red-500 text-xs" title={priceError}>Price unavailable</span>
-        ) : (
-          <span className="text-gray-600">Loading…</span>
-        )}
+          </>
+        ) : priceError ? <span className="text-red-400 text-xs" title={priceError}>Price unavailable</span>
+          : <span className="text-gray-400">Loading…</span>}
       </td>
-
-      {/* Current value */}
-      <td className="py-3 px-4 border-b border-gray-800/50 font-mono">
-        {value != null
-          ? <span className="text-gray-300">${value.toFixed(2)}</span>
-          : <span className="text-gray-600">—</span>
-        }
-      </td>
-
-      {/* P&L */}
-      <td className="py-3 px-4 border-b border-gray-800/50">
+      <td className="text-right whitespace-nowrap">
         {plAmt != null ? (
-          <div>
-            <span className={`font-mono font-semibold ${plAmt >= 0 ? "text-green-400" : "text-red-400"}`}>
-              {plAmt >= 0 ? "+" : ""}${plAmt.toFixed(2)}
-            </span>
-            <span className={`ml-2 text-xs ${plPct >= 0 ? "text-green-500" : "text-red-500"}`}>
-              ({plPct >= 0 ? "+" : ""}{plPct.toFixed(2)}%)
-            </span>
-          </div>
-        ) : <span className="text-gray-600">—</span>}
-      </td>
-
-      {/* Model signal */}
-      <td className="py-3 px-4 border-b border-gray-800/50">
-        {signal ? (
-          <span className={`text-xs font-bold ${
-            signal === "BUY" ? "text-green-400" : signal === "SELL" ? "text-red-400" : "text-amber-400"
-          }`}>
-            {signal === "BUY" ? "▲" : signal === "SELL" ? "▼" : "◆"} {signal}
-            <span className="text-gray-500 font-normal ml-1">({confidence == null ? "P(UP) unavailable" : `${confidence}% mean P(UP)`})</span>
+          <span className={plAmt >= 0 ? "text-green-400" : "text-red-400"}>
+            {plAmt >= 0 ? "+" : "−"}${Math.abs(plAmt).toFixed(2)}
+            <span className="block text-xs">{plPct >= 0 ? "+" : "−"}{Math.abs(plPct).toFixed(2)}%</span>
           </span>
-        ) : explError ? (
-          <span className="text-red-500 text-xs" title={explError}>Signal unavailable</span>
-        ) : <span className="text-gray-600 text-xs">Loading…</span>}
+        ) : <span className="text-gray-400">—</span>}
       </td>
-
-      {/* Recommendation */}
-      <td className="py-3 px-4 border-b border-gray-800/50">
-        <span className="text-xs text-gray-400 font-mono">
-          {explanation?.date || "Date unavailable"}
-        </span>
+      <td>
+        {signal ? (
+          <>
+            <Signal value={signal} />
+            <span className="block text-xs text-gray-400">{confidence == null ? "P(up) unavailable" : `${confidence}% mean P(up)`}</span>
+          </>
+        ) : explError ? <span className="text-red-400 text-xs" title={explError}>Signal unavailable</span>
+          : <span className="text-gray-400 text-xs">Loading…</span>}
       </td>
-
-      {/* Remove */}
-      <td className="py-3 px-4 border-b border-gray-800/50">
-        <button
-          onClick={() => onRemove(ticker)}
-          className="text-gray-700 hover:text-red-500 transition-colors text-sm"
-        >
-          ✕
+      <td className="text-gray-400 font-mono text-xs">{explanation?.date ? String(explanation.date).slice(0, 10) : "Date unavailable"}</td>
+      <td>
+        <button onClick={() => onRemove(ticker)} className="text-xs text-gray-400 hover:text-red-400" aria-label={`Remove ${ticker} from portfolio`}>
+          Remove
         </button>
       </td>
     </tr>
   );
 }
 
-// What to buy next — top BUY signals not in portfolio
+// Other historical BUY votes (Strong agreement) not already held.
 function WhatToBuyNext({ portfolioTickers }) {
   const { data: overviewData, loading, error } = useApi("/overview");
-
-  const suggestions = useMemo(() => {
-    if (!overviewData?.data) return [];
-    return overviewData.data
-      .filter(row =>
-        row.overall_signal === "BUY" &&
-        !portfolioTickers.includes(row.ticker) &&
-        row.agreement_level === "Strong"
-      )
-      .sort((a, b) => a.ticker.localeCompare(b.ticker))
-      .slice(0, 5);
-  }, [overviewData, portfolioTickers]);
-
-  const navigate = useNavigate();
-
+  const suggestions = useMemo(() => (overviewData?.data || [])
+    .filter(row => row.overall_signal === "BUY" && row.agreement_level === "Strong" && !portfolioTickers.includes(row.ticker))
+    .sort((a, b) => a.ticker.localeCompare(b.ticker))
+    .slice(0, 5), [overviewData, portfolioTickers]);
   return (
-    <div className="card">
-      <SectionTitle sub="Saved votes outside your portfolio. Agreement and mean P(UP) are not measured accuracy.">
-        Other historical BUY votes
-      </SectionTitle>
-
-      <div className="text-xs text-amber-500 bg-amber-900/20 border border-amber-800 rounded-lg px-3 py-2 mb-4">
-        ⚠️ These votes come from a historical snapshot and are not current trading instructions.
-      </div>
-
-      {loading ? (
-        <div className="space-y-2">
-          {[1,2,3].map(i => <div key={i} className="h-12 bg-gray-800 rounded-lg animate-pulse" />)}
-        </div>
-      ) : error ? (
-        <p className="text-red-600 text-sm">
-          Could not load suggestions — {error}
-        </p>
-      ) : suggestions.length === 0 ? (
-        <p className="text-gray-600 text-sm">
-          No matching BUY votes in the historical snapshot.
-        </p>
-      ) : (
-        <div className="space-y-2">
-          {suggestions.map((row, i) => (
-            <div
-              key={row.ticker}
-              className="flex items-center justify-between bg-gray-800/50 rounded-xl px-4 py-3
-                         border border-gray-700 hover:border-green-800 transition-colors cursor-pointer"
-              onClick={() => navigate(`/detail/${row.ticker}`)}
-            >
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-gray-500 w-4">#{i + 1}</span>
-                <div>
-                  <span className="font-bold text-white font-mono">{row.ticker}</span>
-                  {companyName(row.ticker) && (
-                    <div className="text-xs text-gray-500">{companyName(row.ticker)}</div>
-                  )}
-                </div>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-green-900/30 text-green-400 border border-green-800">
-                  Strong Agreement
-                </span>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="text-right">
-                  <div className="text-green-400 font-semibold text-sm">▲ BUY</div>
-                  <div className="text-xs text-gray-500">{row.overall_confidence}% mean P(UP)</div>
-                </div>
-                <span className="text-gray-600 text-xs">View →</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    <section className="card" aria-labelledby="other-votes-title">
+      <h2 id="other-votes-title" className="text-sm font-semibold">Other historical BUY votes</h2>
+      <p className="mt-1 text-xs text-gray-400">Strong agreement, not in your portfolio. Agreement and mean P(up) are not measured accuracy.</p>
+      <p className="mt-2 text-xs text-amber-300">These votes come from a historical snapshot and are not current trading instructions.</p>
+      {loading ? <p role="status" className="mt-3 text-sm text-gray-400">Loading…</p>
+        : error ? <p role="alert" className="mt-3 text-sm text-red-400">Could not load suggestions: {error}</p>
+        : !suggestions.length ? <p className="mt-3 text-sm text-gray-400">No matching BUY votes in the historical snapshot.</p>
+        : (
+          <table className="data-table mt-3">
+            <thead><tr><th scope="col">Instrument</th><th scope="col" className="!text-right">Mean P(up)</th></tr></thead>
+            <tbody>
+              {suggestions.map(row => (
+                <tr key={row.ticker}>
+                  <th scope="row" className="text-left">
+                    <Link to={`/detail/${row.ticker}`} className="font-mono font-medium text-white hover:text-indigo-300">{row.ticker}</Link>
+                    <span className="block text-xs font-normal text-gray-400">{companyName(row.ticker)}</span>
+                  </th>
+                  <td className="text-right">{row.overall_confidence == null ? "—" : `${row.overall_confidence}%`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+    </section>
   );
 }
 
-// Portfolio summary cards
-function SummaryCard({ label, value, sub, color }) {
-  return (
-    <div className={`card border ${color}`}>
-      <div className="text-xs text-gray-400 font-medium mb-1">{label}</div>
-      <div className="text-2xl font-bold text-white">{value}</div>
-      {sub && <div className="text-xs text-gray-500 mt-0.5">{sub}</div>}
-    </div>
-  );
-}
+// Categorical allocation colours, distinct from BUY/SELL/HOLD meaning colours.
+const ALLOCATION_COLORS = ["#4F86E4", "#C28E37", "#8B6FD6", "#3E9C9C", "#B5657F", "#7F8C3A", "#5A6E8C", "#9A7B5B"];
 
 // ── Main Component ─────────────────────────────────────────────────────────────
 
 export default function Portfolio() {
   const { user } = useAuth();
   const [holdings,    setHoldings]    = useState(loadPortfolio);
-  const [showForm,    setShowForm]    = useState(false);
   const [formTicker,  setFormTicker]  = useState("");
   const [formShares,  setFormShares]  = useState("");
   const [formPrice,   setFormPrice]   = useState("");
@@ -357,7 +242,7 @@ export default function Portfolio() {
 
     if (!ticker)           return setFormError("Please select a ticker.");
     if (!availableTickers.includes(ticker))
-                           return setFormError(`${ticker} is not available in NuroQuant.`);
+                           return setFormError(`${ticker} is not available in QuantSight.`);
     if (isNaN(shares) || shares <= 0)
                            return setFormError("Shares must be a positive number.");
     if (isNaN(buyPrice) || buyPrice <= 0)
@@ -369,7 +254,6 @@ export default function Portfolio() {
     setFormTicker("");
     setFormShares("");
     setFormPrice("");
-    setShowForm(false);
 
     if (user) {
       const { error } = await supabase.from("portfolio_holdings").insert({
@@ -389,183 +273,142 @@ export default function Portfolio() {
   }
 
   const portfolioTickers = holdings.map(h => h.ticker);
+  const money = (v) => `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const signed = (v, text) => `${v >= 0 ? "+" : "−"}${text(Math.abs(v))}`;
+  const allocation = holdings
+    .map((h, i) => ({ ticker: h.ticker, value: holdingStats[h.ticker]?.value, color: ALLOCATION_COLORS[i % ALLOCATION_COLORS.length] }))
+    .filter(a => Number.isFinite(a.value) && a.value > 0);
+  const allocated = allocation.reduce((s, a) => s + a.value, 0);
 
   return (
-    <div className="space-y-6">
-
-      {/* ── Import prompt — shown once, only if signing in finds an empty
-          account but a non-empty guest-mode localStorage portfolio ── */}
+    <div className="mx-auto max-w-7xl space-y-6">
       {importPrompt && (
-        <div className="bg-indigo-900/20 border border-indigo-800 rounded-lg px-4 py-3
-                         flex items-center justify-between gap-4 text-sm">
-          <span className="text-indigo-300">
-            You have holdings saved on this device from before signing in. Import them into your account?
-          </span>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button onClick={importLocalHoldings} className="btn-primary text-xs px-3 py-1.5">
-              Import
-            </button>
-            <button
-              onClick={() => setImportPrompt(false)}
-              className="text-xs text-gray-400 hover:text-gray-200 px-2"
-            >
-              Dismiss
-            </button>
+        <div role="status" className="border border-gray-700 rounded px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span>You have holdings saved on this device from before signing in. Import them into your account?</span>
+          <div className="flex items-center gap-2">
+            <button onClick={importLocalHoldings} className="btn-primary text-xs px-3 py-1.5">Import</button>
+            <button onClick={() => setImportPrompt(false)} className="text-xs text-gray-400 hover:text-gray-200 px-2">Dismiss</button>
           </div>
         </div>
       )}
 
-      {/* ── Header ── */}
-      <div className="flex items-start justify-between">
+      <header className="page-heading">
         <div>
-          <h1 className="text-xl font-semibold text-white">My Portfolio</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Track holdings and inspect dated historical model votes
-          </p>
+          <h1>Portfolio</h1>
+          <p>Track your holdings at current quotes and see each instrument&apos;s dated historical model vote.</p>
         </div>
-        <button
-          onClick={() => setShowForm(s => !s)}
-          className="btn-primary flex items-center gap-2"
-        >
-          {showForm ? "✕ Cancel" : "+ Add Stock"}
-        </button>
-      </div>
+      </header>
 
-      {/* ── Portfolio KPI row — real aggregates, only shown once at least one holding has priced ── */}
-      {holdings.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-          <SummaryCard
-            label="Total Value"
-            value={portfolioSummary ? `$${portfolioSummary.totalValue.toFixed(2)}` : "Loading…"}
-            sub={portfolioSummary ? `${portfolioSummary.pricedCount} of ${holdings.length} priced` : null}
-            color="border-indigo-600/40 bg-indigo-600/5"
-          />
-          <SummaryCard
-            label="Total Return"
-            value={portfolioSummary ? `${portfolioSummary.totalReturnPct >= 0 ? "+" : ""}${portfolioSummary.totalReturnPct.toFixed(2)}%` : "Loading…"}
-            sub={portfolioSummary ? `${portfolioSummary.totalPlAmt >= 0 ? "+" : ""}$${portfolioSummary.totalPlAmt.toFixed(2)} all-time` : null}
-            color="border-green-600/40 bg-green-600/5"
-          />
-          <SummaryCard
-            label="Daily quote P&L"
-            value={portfolioSummary?.todaysPlAmt == null ? "Unavailable" : `${portfolioSummary.todaysPlAmt >= 0 ? "+" : ""}$${portfolioSummary.todaysPlAmt.toFixed(2)}`}
-            sub="from live-priced holdings only"
-            color="border-amber-600/40 bg-amber-600/5"
-          />
-        </div>
+      {!user && (
+        <p className="text-sm text-gray-400 border-l-2 border-gray-700 pl-3">
+          Guest mode: this portfolio is saved in this browser only. <Link to="/login" className="text-indigo-300 hover:text-indigo-200">Sign in</Link> to sync it across devices.
+        </p>
       )}
 
-      {/* ── Add stock form ── */}
-      {showForm && (
-        <div className="card border border-indigo-800/50 bg-indigo-900/10">
-          <SectionTitle>Add a stock to your portfolio</SectionTitle>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <section className="card lg:col-span-2" aria-labelledby="portfolio-overview-title">
+          <h2 id="portfolio-overview-title" className="text-sm font-semibold">Portfolio overview</h2>
+          {holdings.length === 0 ? (
+            <p className="mt-3 text-sm text-gray-400">Your portfolio is empty. Add a holding to see its value and return.</p>
+          ) : (
+            <>
+              <dl className="mt-3 flex flex-wrap gap-x-10 gap-y-3">
+                <div><dt className="text-xs text-gray-400">Total value</dt>
+                  <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{portfolioSummary ? money(portfolioSummary.totalValue) : "Loading…"}</dd>
+                  {portfolioSummary && <dd className="text-xs text-gray-400">{portfolioSummary.pricedCount} of {holdings.length} priced</dd>}</div>
+                <div><dt className="text-xs text-gray-400">Total return</dt>
+                  <dd className={`mt-0.5 text-2xl font-semibold tabular-nums ${!portfolioSummary ? "" : portfolioSummary.totalPlAmt >= 0 ? "text-green-400" : "text-red-400"}`}>
+                    {portfolioSummary ? signed(portfolioSummary.totalReturnPct, v => `${v.toFixed(2)}%`) : "Loading…"}</dd>
+                  {portfolioSummary && <dd className="text-xs text-gray-400">{signed(portfolioSummary.totalPlAmt, money)} since purchase</dd>}</div>
+                <div><dt className="text-xs text-gray-400">Daily quote P&amp;L</dt>
+                  <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{portfolioSummary?.todaysPlAmt == null ? "Unavailable" : signed(portfolioSummary.todaysPlAmt, money)}</dd>
+                  <dd className="text-xs text-gray-400">live-priced holdings only</dd></div>
+              </dl>
+              {allocation.length > 0 && (
+                <div className="mt-5">
+                  <h3 className="text-xs text-gray-400">Allocation by current value</h3>
+                  <div className="mt-2 flex h-2 gap-0.5" aria-hidden="true">
+                    {allocation.map(a => <span key={a.ticker} className="rounded-sm" style={{ width: `${(100 * a.value) / allocated}%`, background: a.color }} />)}
+                  </div>
+                  <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+                    {allocation.map(a => (
+                      <li key={a.ticker} className="tabular-nums">
+                        <span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ background: a.color }} aria-hidden="true" />
+                        <span className="font-mono">{a.ticker}</span> <span className="text-gray-400">{((100 * a.value) / allocated).toFixed(1)}%</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+
+        <section className="card" aria-labelledby="add-holding-title">
+          <h2 id="add-holding-title" className="text-sm font-semibold">Add a holding</h2>
+          <form className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); addHolding(); }} noValidate>
             <div>
-              <label className="text-xs text-gray-500 mb-1 block">Ticker</label>
-              <select
-                className="input w-full"
-                value={formTicker}
-                onChange={e => setFormTicker(e.target.value)}
-              >
-                <option value="">— select ticker —</option>
-                {availableTickers
-                  .filter(t => !portfolioTickers.includes(t))
-                  .map(t => <option key={t} value={t}>{t}</option>)
-                }
+              <label htmlFor="holding-ticker" className="text-xs text-gray-400 mb-1 block">Ticker</label>
+              <select id="holding-ticker" className="input w-full" value={formTicker} onChange={e => setFormTicker(e.target.value)}>
+                <option value="">Select a ticker</option>
+                {availableTickers.filter(t => !portfolioTickers.includes(t)).map(t => (
+                  <option key={t} value={t}>{t}{companyName(t) ? ` — ${companyName(t)}` : ""}</option>
+                ))}
               </select>
             </div>
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Number of shares</label>
-              <input
-                className="input w-full"
-                type="number"
-                min="0.01"
-                step="0.01"
-                placeholder="e.g. 10"
-                value={formShares}
-                onChange={e => setFormShares(e.target.value)}
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="holding-shares" className="text-xs text-gray-400 mb-1 block">Number of shares</label>
+                <input id="holding-shares" className="input w-full" type="number" min="0.01" step="0.01" placeholder="10"
+                  value={formShares} onChange={e => setFormShares(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="holding-price" className="text-xs text-gray-400 mb-1 block">Buy price (USD)</label>
+                <input id="holding-price" className="input w-full" type="number" min="0.01" step="0.01" placeholder="150.00"
+                  value={formPrice} onChange={e => setFormPrice(e.target.value)} />
+              </div>
             </div>
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Your buy price (USD)</label>
-              <input
-                className="input w-full"
-                type="number"
-                min="0.01"
-                step="0.01"
-                placeholder="e.g. 150.00"
-                value={formPrice}
-                onChange={e => setFormPrice(e.target.value)}
-              />
-            </div>
-          </div>
-          {formError && (
-            <p className="text-red-400 text-xs mb-3">{formError}</p>
-          )}
-          <button onClick={addHolding} className="btn-primary">
-            Add to Portfolio
-          </button>
-        </div>
-      )}
+            {formError && <p role="alert" className="text-red-400 text-xs">{formError}</p>}
+            <button type="submit" className="btn-primary w-full">Add holding</button>
+          </form>
+        </section>
+      </div>
 
-      {/* ── Empty state ── */}
-      {holdings.length === 0 && !showForm && (
-        <div className="card text-center py-16">
-          <div className="text-4xl mb-3">📊</div>
-          <p className="text-gray-400 text-sm mb-1">Your portfolio is empty</p>
-          <p className="text-gray-600 text-xs mb-4">
-            Add holdings to track value and view historical model outputs
-          </p>
-          <button onClick={() => setShowForm(true)} className="btn-primary">
-            + Add your first stock
-          </button>
-        </div>
-      )}
-
-      {/* ── Holdings table ── */}
-      {holdings.length > 0 && (
-        <div className="card p-0 overflow-hidden">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <section className="card lg:col-span-2 !p-0 overflow-hidden" aria-labelledby="holdings-title">
           <div className="px-5 pt-5 pb-3">
-            <SectionTitle sub="Click any ticker to see full AI analysis">
-              Your Holdings
-            </SectionTitle>
-            <p className="text-xs text-amber-500 bg-amber-900/20 border border-amber-800 rounded-lg px-3 py-2">
-              ⚠️ Current prices are fetched live from Yahoo Finance where available, shown with a ● live badge.
-              If live data is unavailable, the last dataset price (Dec 2024) is used instead, shown as hist.
-              Model votes are saved historical outputs. They are not current trading instructions.
+            <h2 id="holdings-title" className="text-sm font-semibold">Your holdings</h2>
+            <p className="mt-1 text-xs text-gray-400">
+              Prices come live from Yahoo Finance where available (marked live); otherwise the last dataset price (Dec 2024) is shown.
+              Model votes are saved historical outputs, not current trading instructions.
             </p>
           </div>
-          <div className="overflow-x-auto">
-            <table className="data-table">
-              <thead className="bg-gray-900">
-                <tr>
-                  <th>Ticker</th>
-                  <th>Shares</th>
-                  <th>Buy Price</th>
-                  <th>Current Price</th>
-                  <th>Value</th>
-                  <th>P&amp;L</th>
-                  <th>Model Signal</th>
-                  <th>Signal date</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {holdings.map(h => (
-                  <HoldingRow key={h.ticker} holding={h} onRemove={removeHolding} onStats={updateStats} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="px-5 py-3 border-t border-gray-800 text-xs text-gray-600">
-            BUY and SELL are saved direction votes. HOLD means tied votes. These are not current portfolio actions; see each signal date.
-          </div>
-        </div>
-      )}
-
-      {/* ── What to buy next ── */}
-      <WhatToBuyNext portfolioTickers={portfolioTickers} />
-
+          {holdings.length === 0 ? (
+            <p className="px-5 pb-5 text-sm text-gray-400">Your portfolio is empty.</p>
+          ) : (
+            <div className="relative overflow-x-auto">
+              <table className="data-table min-w-[44rem]">
+                <thead>
+                  <tr>
+                    <th scope="col">Ticker</th>
+                    <th scope="col" className="!text-right">Shares</th>
+                    <th scope="col" className="!text-right">Buy price</th>
+                    <th scope="col" className="!text-right">Current price</th>
+                    <th scope="col" className="!text-right">P&amp;L</th>
+                    <th scope="col">Model vote</th>
+                    <th scope="col">Signal date</th>
+                    <th scope="col"><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {holdings.map(h => <HoldingRow key={h.ticker} holding={h} onRemove={removeHolding} onStats={updateStats} />)}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+        <WhatToBuyNext portfolioTickers={portfolioTickers} />
+      </div>
     </div>
   );
 }

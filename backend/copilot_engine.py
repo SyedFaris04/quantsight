@@ -461,6 +461,23 @@ def analyse_wsb_sentiment(row: pd.Series) -> Optional[SentimentSignal]:
     return SentimentSignal("Reddit/WSB", score, signal, reason, weight)
 
 
+def observed_sentiment_signals(row: pd.Series) -> list:
+    """Sentiment signals only from sources that actually had text on this row.
+
+    The feature files zero-fill missing text, so a zero score with no articles
+    or posts means "not covered", not neutral sentiment.
+    """
+    signals = []
+    gdelt_count = int(row.get("gdelt_article_count", 0) or 0)
+    if gdelt_count > 0 and not pd.isna(row.get("gdelt_compound", np.nan)):
+        signals.append(analyse_gdelt_sentiment(row["gdelt_compound"], gdelt_count))
+    if "wsb_count" not in row.index or (row.get("wsb_count") or 0) > 0:
+        wsb_signal = analyse_wsb_sentiment(row)
+        if wsb_signal:
+            signals.append(wsb_signal)
+    return signals
+
+
 # Finance-relevant subset of GoEmotions' 27 labels (proposal §6.5.2) — the
 # only ones scored by score_wsb_emotion.py and merged into features_sentiment.csv.
 EMOTION_COLUMNS = {
@@ -1242,15 +1259,7 @@ def explain(ticker: str) -> dict:
         logger.warning(f"No feature row found for {ticker} — skipping indicator analysis")
 
     # ── 4. Analyse sentiment ───────────────────────────────────────────────────
-    sentiment_signals = []
-    if latest_row is not None:
-        gdelt_compound = latest_row.get("gdelt_compound", np.nan)
-        gdelt_count    = int(latest_row.get("gdelt_article_count", 0))
-        sentiment_signals.append(analyse_gdelt_sentiment(gdelt_compound, gdelt_count))
-
-        wsb_signal = analyse_wsb_sentiment(latest_row)
-        if wsb_signal:
-            sentiment_signals.append(wsb_signal)
+    sentiment_signals = observed_sentiment_signals(latest_row) if latest_row is not None else []
 
     # ── 4b. Analyse emotion (multi-label, separate from polarity sentiment) ────
     emotion_signals = []
@@ -1361,6 +1370,9 @@ def explain(ticker: str) -> dict:
         "technical_score"    : technical_score,
         "sentiment_score"    : sentiment_score,
         "emotion_score"      : emotion_score,
+        # False means no text for this ticker/date; the 50.0 scores are placeholders, not neutral readings.
+        "sentiment_observed" : bool(sentiment_signals),
+        "emotion_observed"   : bool(emotion_signals),
         "model_score"        : model_score,
         "models"             : [
             {
