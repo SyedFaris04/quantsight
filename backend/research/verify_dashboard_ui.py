@@ -6,6 +6,10 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 
+# Only the API call; a glob like "**/dashboard*" also matches the dev server's src/lib/dashboard.js module.
+DASHBOARD_API = lambda url: urlparse(url).path.endswith("/dashboard")
+
+
 def verify(base_url, browser_path, output):
     from playwright.sync_api import sync_playwright, expect
     output.mkdir(parents=True, exist_ok=True)
@@ -63,24 +67,24 @@ def verify(base_url, browser_path, output):
             page.keyboard.press("Escape")
             expect(page.get_by_role("button", name="Open navigation menu")).to_be_focused()
             page.screenshot(path=str(output / f"mobile_{width}.png"), full_page=True, animations="disabled")
-        page.route("**/dashboard*", lambda r: r.fulfill(status=503, body="Unavailable"))
+        page.route(DASHBOARD_API, lambda r: r.fulfill(status=503, body="Unavailable"))
         page.reload(wait_until="networkidle")
         expect(instruments.get_by_role("alert")).to_be_visible()
         expect(instruments.get_by_role("row")).to_have_count(0)
         expect(page.get_by_role("region", name="Historical model snapshot")).to_contain_text("Unavailable")
         expect(performance.get_by_role("alert")).to_be_visible()
-        page.unroute("**/dashboard*")
+        page.unroute(DASHBOARD_API)
         instruments.get_by_role("button", name="Try again").click()
         expect(instruments.get_by_role("row")).to_have_count(9)
         expect(performance).to_contain_text("SPY benchmark")
         legacy = dict(dashboard)
         legacy.pop("snapshot")
         legacy.pop("instruments")
-        page.route("**/dashboard*", lambda r: r.fulfill(content_type="application/json", body=json.dumps(legacy)))
+        page.route(DASHBOARD_API, lambda r: r.fulfill(content_type="application/json", body=json.dumps(legacy)))
         page.reload(wait_until="networkidle")
         expect(page.get_by_role("region", name="Historical model snapshot")).to_contain_text("Date unavailable")
         expect(instruments).to_contain_text("backend version")
-        page.unroute("**/dashboard*")
+        page.unroute(DASHBOARD_API)
         page.route("**/market-sentiment", lambda r: r.fulfill(content_type="application/json", body='{"article_count":0}'))
         page.get_by_role("button", name="Saved news archive", exact=True).click()
         expect(page.get_by_role("region", name="Saved news archive")).to_contain_text("No dated headlines")
