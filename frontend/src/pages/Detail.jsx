@@ -785,7 +785,7 @@ export default function Detail() {
                 {Object.entries(chartConfig).map(([k]) => (
                   <button key={k} onClick={() => setChartType(k)}
                     className={`px-2.5 py-1.5 font-medium transition-colors ${
-                      chartType === k ? "bg-indigo-600 text-white" : "bg-gray-800 text-gray-400 hover:bg-gray-700"
+                      chartType === k ? "bg-indigo-500 text-gray-950" : "bg-gray-800 text-gray-400 hover:bg-gray-700"
                     }`}
                   >{k.toUpperCase()}</button>
                 ))}
@@ -795,7 +795,7 @@ export default function Detail() {
                 {CHART_PERIODS.map(p => (
                   <button key={p.label} onClick={() => setPeriod(p.days)}
                     className={`px-2.5 py-1.5 font-medium transition-colors ${
-                      period === p.days ? "bg-indigo-600 text-white" : "bg-gray-800 text-gray-400 hover:bg-gray-700"
+                      period === p.days ? "bg-indigo-500 text-gray-950" : "bg-gray-800 text-gray-400 hover:bg-gray-700"
                     }`}
                   >{p.label}</button>
                 ))}

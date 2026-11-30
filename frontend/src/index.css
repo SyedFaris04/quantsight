@@ -2,16 +2,128 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: dark; }
-:focus-visible { outline: 2px solid #86aef4; outline-offset: 2px; }
+/* Theme tokens. Tailwind colours read these, so every page follows the theme.
+   Generated from one table; keep dark and light roles aligned shade by shade. */
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --gray-100: 235 233 230;
+  --gray-200: 220 219 216;
+  --gray-300: 198 199 202;
+  --gray-400: 163 165 170;
+  --gray-500: 142 145 152;
+  --gray-600: 128 132 140;
+  --gray-700: 48 50 56;
+  --gray-800: 38 40 44;
+  --gray-900: 24 25 28;
+  --gray-950: 17 18 20;
+  --white: 235 233 230;
+  --indigo-200: 207 223 251;
+  --indigo-300: 167 196 247;
+  --indigo-400: 134 174 244;
+  --indigo-500: 110 160 242;
+  --indigo-600: 79 134 228;
+  --indigo-700: 58 108 196;
+  --indigo-800: 45 84 143;
+  --indigo-900: 34 63 106;
+  --indigo-950: 23 42 71;
+  --green-100: 211 239 226;
+  --green-200: 168 223 198;
+  --green-300: 93 190 148;
+  --green-400: 53 168 121;
+  --green-500: 46 154 110;
+  --green-600: 35 128 91;
+  --green-700: 29 106 75;
+  --green-800: 26 82 59;
+  --green-900: 20 64 47;
+  --green-950: 12 34 25;
+  --red-100: 247 220 220;
+  --red-200: 239 192 192;
+  --red-300: 224 138 138;
+  --red-400: 214 107 107;
+  --red-500: 201 86 86;
+  --red-600: 176 68 68;
+  --red-700: 143 54 54;
+  --red-800: 110 43 43;
+  --red-900: 85 34 34;
+  --red-950: 46 19 19;
+  --amber-100: 246 231 202;
+  --amber-200: 233 201 135;
+  --amber-300: 214 163 77;
+  --amber-400: 214 163 77;
+  --amber-500: 194 142 55;
+  --amber-600: 166 120 44;
+  --amber-700: 126 91 34;
+  --amber-800: 97 70 28;
+  --amber-900: 74 54 23;
+  --amber-950: 39 28 12;
+  --chart-grid: 38 40 44;
+  --chart-text: 163 165 170;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --gray-100: 32 36 43;
+  --gray-200: 43 48 56;
+  --gray-300: 63 70 80;
+  --gray-400: 98 106 117;
+  --gray-500: 94 102 113;
+  --gray-600: 102 109 120;
+  --gray-700: 205 209 215;
+  --gray-800: 225 228 232;
+  --gray-900: 255 255 255;
+  --gray-950: 245 246 248;
+  --white: 32 36 43;
+  --indigo-200: 36 74 140;
+  --indigo-300: 49 95 173;
+  --indigo-400: 49 95 173;
+  --indigo-500: 49 95 173;
+  --indigo-600: 40 79 145;
+  --indigo-700: 185 203 234;
+  --indigo-800: 210 222 242;
+  --indigo-900: 230 237 248;
+  --indigo-950: 241 245 251;
+  --green-100: 15 79 51;
+  --green-200: 19 94 61;
+  --green-300: 24 121 78;
+  --green-400: 24 121 78;
+  --green-500: 31 143 92;
+  --green-600: 24 121 78;
+  --green-700: 167 216 191;
+  --green-800: 191 227 207;
+  --green-900: 227 243 234;
+  --green-950: 240 249 244;
+  --red-100: 122 35 40;
+  --red-200: 142 42 47;
+  --red-300: 195 61 67;
+  --red-400: 195 61 67;
+  --red-500: 208 74 80;
+  --red-600: 179 54 60;
+  --red-700: 242 184 187;
+  --red-800: 241 199 201;
+  --red-900: 251 233 234;
+  --red-950: 253 243 243;
+  --amber-100: 94 61 6;
+  --amber-200: 111 72 8;
+  --amber-300: 152 98 12;
+  --amber-400: 152 98 12;
+  --amber-500: 184 121 15;
+  --amber-600: 152 98 12;
+  --amber-700: 238 210 154;
+  --amber-800: 240 221 180;
+  --amber-900: 251 241 220;
+  --amber-950: 253 248 236;
+  --chart-grid: 225 228 232;
+  --chart-text: 98 106 117;
+}
+
+:focus-visible { outline: 2px solid rgb(var(--indigo-400)); outline-offset: 2px; }
 button, summary, a { -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: not-allowed; }
 summary { cursor: pointer; }
 .page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .page-heading h1 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.015em; font-weight: 600; }
-.page-heading > div > p:last-child { color: #a9a8a4; font-size: .875rem; margin-top: .375rem; max-width: 46rem; }
+.page-heading > div > p:last-child { color: rgb(var(--gray-400)); font-size: .875rem; margin-top: .375rem; max-width: 46rem; }
 .page-heading .eyebrow { display: none; }
-.eyebrow { color: #a9a8a4; font-size: .75rem; font-weight: 500; }
+.eyebrow { color: rgb(var(--gray-400)); font-size: .75rem; font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; } }
 
 /* ── Base ──────────────────────────────────────────────────────── */
@@ -22,8 +134,8 @@ summary { cursor: pointer; }
 body {
   margin: 0;
   font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  background-color: #111214;
-  color: #ebe9e6;
+  background-color: rgb(var(--gray-950));
+  color: rgb(var(--gray-100));
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
 }
@@ -34,28 +146,29 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #111214;
+  background: rgb(var(--gray-950));
 }
 ::-webkit-scrollbar-thumb {
-  background: #3a3b3f;
+  background: rgb(var(--gray-700));
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #55565b;
+  background: rgb(var(--gray-600));
 }
 
 /* ── Recharts override — dark mode ─────────────────────────────── */
 .recharts-cartesian-grid-horizontal line,
 .recharts-cartesian-grid-vertical line {
-  stroke: #26282c;
+  stroke: rgb(var(--chart-grid));
 }
 .recharts-text {
-  fill: #a9a8a4;
+  fill: rgb(var(--chart-text));
   font-size: 11px;
 }
 .recharts-tooltip-wrapper .recharts-default-tooltip {
-  background: #18191c !important;
-  border: 1px solid #3a3b3f !important;
+  background: rgb(var(--gray-900)) !important;
+  border: 1px solid rgb(var(--gray-700)) !important;
+  color: rgb(var(--gray-100));
   border-radius: 6px !important;
 }
 

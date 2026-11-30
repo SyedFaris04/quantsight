@@ -247,7 +247,7 @@ export default function ChatWidget() {
                 <div
                   className={`max-w-[85%] rounded-md px-3.5 py-2.5 text-sm leading-relaxed ${
                     m.role === "user"
-                      ? "bg-indigo-600 text-white rounded-br-sm"
+                      ? "bg-indigo-500 text-gray-950 rounded-br-sm"
                       : "bg-gray-800 text-gray-200 rounded-bl-sm"
                   }`}
                 >

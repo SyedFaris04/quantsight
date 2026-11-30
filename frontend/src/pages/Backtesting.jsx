@@ -10,7 +10,7 @@ const num = value => value == null ? "—" : value.toFixed(2);
 const money = value => value == null ? "—" : new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", maximumFractionDigits: 0,
 }).format(value);
-const chartTooltip = { backgroundColor: "#111827", border: "1px solid #374151", borderRadius: 12 };
+const chartTooltip = { backgroundColor: "rgb(var(--gray-900))", border: "1px solid rgb(var(--gray-700))", borderRadius: 6, color: "rgb(var(--gray-100))" };
 
 function Metric({ label, value, note }) {
   return <div className="rounded-xl border border-gray-800 bg-gray-900 p-5">

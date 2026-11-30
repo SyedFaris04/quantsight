@@ -335,7 +335,7 @@ export default function Settings() {
                 onClick={() => { setDifficultyState(d.key); setDefaultDifficulty(d.key); }}
                 className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
                   difficulty === d.key
-                    ? "bg-indigo-600 border-indigo-600 text-white"
+                    ? "bg-indigo-500 border-indigo-500 text-gray-950"
                     : "bg-gray-800/40 border-gray-700 text-gray-400 hover:border-gray-600"
                 }`}
               >

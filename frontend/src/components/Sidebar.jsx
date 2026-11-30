@@ -12,7 +12,7 @@ const GROUPS = [
     ],
   ],
   [
-    "Evaluation",
+    "Research & evidence",
     [
       ["/backtesting", "Backtesting", "backtest"],
       ["/timeline", "Training history", "compare"],
@@ -23,7 +23,7 @@ const GROUPS = [
     ],
   ],
   [
-    "Learning & account",
+    "Learning",
     [
       ["/game", "Prediction quiz", "learn"],
       ["/settings", "Settings", "settings"],

@@ -6,6 +6,11 @@
     <title>QuantSight — stock signal research</title>
     <meta name="description" content="Explore five-session stock direction estimates, historical backtests, forward results and explainable AI research." />
 
+    <!-- Apply the saved colour theme before first paint (see src/lib/theme.js). -->
+    <script>
+      try { if (localStorage.getItem("qs-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}
+    </script>
+
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

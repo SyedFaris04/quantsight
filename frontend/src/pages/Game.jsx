@@ -823,7 +823,7 @@ export default function Game() {
               onClick={() => { setDifficulty(d.key); setResult(null); }}
               className={`px-3 py-1.5 font-medium transition-colors ${
                 difficulty === d.key
-                  ? "bg-indigo-600 text-white"
+                  ? "bg-indigo-500 text-gray-950"
                   : "bg-gray-800 text-gray-400 hover:bg-gray-700"
               }`}
             >

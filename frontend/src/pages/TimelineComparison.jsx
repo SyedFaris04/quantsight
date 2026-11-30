@@ -53,7 +53,7 @@ function ModelPicker({ value, onChange, options = Object.keys(MODELS), id }) {
   );
 }
 
-const tooltipStyle = { background: "#151b23", border: "1px solid #343d49", borderRadius: 6, fontSize: 12 };
+const tooltipStyle = { background: "rgb(var(--gray-900))", border: "1px solid rgb(var(--gray-700))", borderRadius: 6, fontSize: 12, color: "rgb(var(--gray-100))" };
 
 function Training({ report, episodes }) {
   const years = Object.keys(report.timelines["2005"].training.tickers_by_year);

@@ -56,3 +56,14 @@ export const COMPANY_NAMES = {
 export function companyName(ticker) {
   return COMPANY_NAMES[ticker?.toUpperCase()] || null;
 }
+
+// Search box resolver: a ticker, a "TICKER — Company" suggestion, or a company
+// name that matches exactly one instrument. Ambiguous text returns null.
+export function matchTicker(query) {
+  const text = (query || "").trim().toUpperCase();
+  if (!text) return null;
+  const ticker = text.split(/\s+[—-]\s+/)[0];
+  if (COMPANY_NAMES[ticker]) return ticker;
+  const hits = Object.keys(COMPANY_NAMES).filter((t) => COMPANY_NAMES[t].toUpperCase().includes(text));
+  return hits.length === 1 ? hits[0] : null;
+}

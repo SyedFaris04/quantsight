@@ -11,7 +11,7 @@ import { lazy, Suspense, useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import Sidebar     from "./components/Sidebar";
-import Icon from "./components/Icon";
+import TopBar from "./components/TopBar";
 import Dashboard   from "./pages/Dashboard";
 import ChatWidget  from "./components/ChatWidget";
 import PageBoundary, { PageLoading } from "./components/PageBoundary";
@@ -40,23 +40,7 @@ export default function App() {
       <Sidebar isOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
 
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Mobile-only top bar — hidden at lg and above, where the sidebar is static */}
-        <header className="lg:hidden flex items-center gap-3 h-14 px-4 border-b border-gray-800
-                            bg-gray-900/60 backdrop-blur-sm sticky top-0 z-30">
-          <button
-            onClick={() => setMobileNavOpen(true)}
-            aria-label="Open navigation menu"
-            aria-expanded={mobileNavOpen}
-            aria-controls="primary-navigation"
-            className="w-9 h-9 flex items-center justify-center rounded-lg text-gray-300
-                       hover:bg-gray-800 hover:text-white transition-colors"
-          >
-            <Icon name="menu" />
-          </button>
-          <span className="font-bold text-base tracking-tight text-white">
-            Quant<span className="text-indigo-400">Sight</span>
-          </span>
-        </header>
+        <TopBar onOpenNav={() => setMobileNavOpen(true)} navOpen={mobileNavOpen} />
 
         <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
           <PageBoundary key={pathname}>
