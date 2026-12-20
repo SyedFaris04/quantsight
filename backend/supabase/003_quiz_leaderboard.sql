@@ -21,8 +21,9 @@ as $$
            g.high_score, g.total, g.correct,
            coalesce(g.user_id = auth.uid(), false) as is_me
     from public.game_progress g
+    where g.high_score > 0
   ) ranked
-  where ranked.place <= 10 or (ranked.is_me and ranked.high_score > 0)
+  where ranked.place <= 10 or ranked.is_me
   order by ranked.place
 $$;
 

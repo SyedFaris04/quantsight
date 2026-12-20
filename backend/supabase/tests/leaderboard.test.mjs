@@ -63,6 +63,11 @@ test('the leaderboard shows only public fields, best score first', async () => {
   assert.deepEqual([rows[0].place, rows[0].high_score, rows[0].is_me], [1, 120, false]);
   assert.match(rows[0].player, /^Player-[0-9a-f]{4}$/);
 });
+test('players who have not scored are left off the leaderboard', async () => {
+  await db.exec('begin; update game_progress set high_score = 0 where display_name is null');
+  try { assert.deepEqual((await as('anon', null, board)).map(r => [r.place, r.player]), [[1, 'Alice']]); }
+  finally { await db.exec('rollback'); }
+});
 test('a player outside the top ten also gets their own place', async () => {
   const rows = await as('authenticated', ALICE, board);
   assert.equal(rows.length, 11);
