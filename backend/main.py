@@ -81,7 +81,7 @@ from forward_routes import router as forward_router
 from model_health_routes import router as model_health_router
 from backtesting.routes import router as backtesting_router
 from research.routes import router as research_router
-from feature_attribution import router as feature_attribution_router
+from feature_attribution import router as feature_attribution_router, get_attribution
 from dashboard_evidence import snapshot_metadata, news_sentiment
 from service_health import inspect_data, release_id
 from copilot_engine import clear_data_caches, seed_latest_finance_features
@@ -1149,10 +1149,13 @@ class ChatRequest(BaseModel):
 
 
 def _tool_list_tickers():
-    return {"tickers": _cache.get("tickers", [])}
+    tickers = _cache.get("tickers", [])
+    return {"count": len(tickers), "tickers": tickers}
 
 def _tool_get_market_overview():
-    return get_dashboard()
+    # Called outside a request, so the default would be FastAPI's Query object, not "2015".
+    dashboard = get_dashboard(timeline="2015")
+    return {key: dashboard[key] for key in ("timeline", "snapshot", "kpis", "top_opportunities")}
 
 def _tool_get_stock_signal(ticker: str):
     ticker = ticker.upper()
@@ -1186,16 +1189,39 @@ def _tool_get_market_sentiment():
     result.pop("trend", None)
     return result
 
-def _tool_get_track_record(ticker: str):
-    ticker = ticker.upper()
-    if ticker not in _cache.get("tickers", []):
-        return {"error": f"Unknown ticker '{ticker}'. Call list_tickers for what's available."}
-    return get_accuracy_track_record(ticker)
+def _tool_get_track_record(ticker: Optional[str] = None):
+    if ticker and ticker.upper() not in _cache.get("tickers", []):
+        return {"error": f"Unknown ticker '{ticker.upper()}'. Call list_tickers for what's available."}
+    return {**(get_accuracy_track_record(ticker) if ticker else {}),
+            "all_stocks": get_accuracy_track_record()["models"]}
 
 def _tool_get_live_track_record():
-    summary = prediction_tracker.get_summary()
-    summary.pop("recent", None)  # keep the tool result compact — the aggregate is what matters here
-    return summary
+    summary = prediction_tracker.get_summary(days=90)  # same window as the website
+    dates = summary.get("evidence", {}).get("resolved_forecast_dates")
+    up = summary.get("always_up_accuracy_pct")
+    # Row lists and the full evidence run to ~50,000 characters and would be cut mid-JSON.
+    return {"scope": "one model only (XGBoost Finance), not the four-model vote", "resolved_forecast_dates": dates,
+            "always_down_accuracy_pct": round(100 - up, 1) if up is not None else None,
+            **{k: v for k, v in summary.items() if k != "evidence" and not k.startswith("recent")}}
+
+def _tool_get_model_reasons(ticker: str, model: Optional[str] = None):
+    ticker, model = ticker.upper(), model or "xgb_finance"
+    if ticker not in _cache.get("tickers", []):
+        return {"error": f"Unknown ticker '{ticker}'. Call list_tickers for what's available."}
+    try:
+        saved = get_attribution(ticker, model)
+    except Exception as exc:
+        logger.warning("Assistant attribution unavailable for %s / %s: %s", ticker, model, type(exc).__name__)
+        return {"error": "Verified input shares are unavailable for this stock and model."}
+    if not saved.get("verified"):
+        return {"error": "The input shares did not add up to the saved prediction, so they are not shown."}
+    shares = sorted(saved["features"], key=lambda f: f["contribution"])
+    pick = lambda rows: [{"input": f["feature"], "value": round(f["value"], 4), "contribution": round(f["contribution"], 4)} for f in rows]
+    return {"ticker": ticker, "date": saved["date"], "model": model, "method": saved["method"],
+            "direction": saved["direction"], "baseline": round(saved["baseline"], 4), "raw_score": round(saved["raw_margin"], 4),
+            "toward_down": pick([f for f in shares if f["contribution"] < 0][:5]),
+            "toward_up": pick([f for f in reversed(shares) if f["contribution"] > 0][:5]),
+            "note": "Log-odds contributions to this model's raw score. They explain this model output, not causes of price changes."}
 
 TOOL_EXECUTORS = {
     "list_tickers"            : _tool_list_tickers,
@@ -1206,6 +1232,7 @@ TOOL_EXECUTORS = {
     "get_market_sentiment"    : _tool_get_market_sentiment,
     "get_track_record"        : _tool_get_track_record,
     "get_live_track_record"   : _tool_get_live_track_record,
+    "get_model_reasons"       : _tool_get_model_reasons,
 }
 
 # Simple in-memory rate limit — protects the shared free Groq quota from a

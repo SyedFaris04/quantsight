@@ -41,13 +41,15 @@ const SUGGESTIONS = [
   "Should I look at AAPL?",
 ];
 
-// Minimal markdown — bold + bullet lists, enough for typical LLM replies
+// Minimal markdown — bold, italics + bullet lists, enough for typical LLM replies
 // without pulling in a markdown dependency for one chat widget.
 function formatInline(text, keyPrefix) {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+  return text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g).map((part, i) =>
     part.startsWith("**") && part.endsWith("**")
       ? <strong key={`${keyPrefix}-${i}`} className="text-white">{part.slice(2, -2)}</strong>
-      : <span key={`${keyPrefix}-${i}`}>{part}</span>
+      : part.length > 2 && part.startsWith("*") && part.endsWith("*")
+        ? <em key={`${keyPrefix}-${i}`}>{part.slice(1, -1)}</em>
+        : <span key={`${keyPrefix}-${i}`}>{part}</span>
   );
 }
 

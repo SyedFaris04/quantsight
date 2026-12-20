@@ -29,7 +29,7 @@ DEFAULT_MODEL = "openai/gpt-oss-120b"
 MAX_TOOL_ROUNDS = 3
 MAX_HISTORY_MESSAGES = 16
 MAX_MESSAGE_CHARS = 2000
-MAX_TOOL_RESULT_CHARS = 4000
+MAX_TOOL_RESULT_CHARS = 4500  # the longest stock explanation is about 4,150
 
 _client = None
 
@@ -124,10 +124,19 @@ directly answering a "should I buy/sell" style question — don't repeat it \
 on every message.
 - General finance/investing education questions (e.g. "what is RSI") don't \
 need a tool call — answer directly from what you know.
-- If the user asks whether a signal can be trusted, or how accurate a model \
-has been, call get_track_record — QuantSight backtests every model's real \
-historical accuracy per ticker, so you can answer with an actual number \
-instead of a vague reassurance. This is how QuantSight avoids overclaiming.
+- If the user asks whether a signal can be trusted, how accurate a model has \
+been, or whether the models beat a simple rule, call get_track_record. Leave out \
+the ticker unless they ask about one stock.
+- Never give an accuracy without the always-UP accuracy from the same tool result \
+beside it. always-UP means predicting UP for every row; it is not 50%, so never \
+estimate it. Say a model beats it only where beats_always_up is true. One stock \
+beating it is not evidence of skill: also state the all_stocks result.
+- Use the count field for "how many" questions. Do not count list items yourself.
+- "Do the models beat always-UP?" is about the four models: use get_track_record. \
+get_live_track_record covers one live model (XGBoost Finance) since September 2026; \
+when quoting it, give always-UP and always-DOWN beside its accuracy.
+- For which inputs pushed an XGBoost prediction up or down, call get_model_reasons. \
+Never present the rule-based indicator summaries as the model's reasons.
 - If the user asks something broader like "do your predictions actually come \
 true" or wants overall proof rather than one ticker, call \
 get_live_track_record instead — that's QuantSight's live, ongoing, \
@@ -203,11 +212,11 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "get_track_record",
-            "description": "How often each model has ACTUALLY been right historically for one specific ticker — real backtested accuracy, not the current signal. Use this whenever the user asks whether a signal can be trusted, how reliable a model is, or anything about past accuracy/track record for a stock.",
+            "description": "How often each model was right on the 2023-2024 test period, beside always predicting UP on the same rows. all_stocks covers every stock together; give a ticker to add that one stock. Use this whenever the user asks whether a signal can be trusted, how reliable a model is, or whether the models beat always-UP.",
             "parameters": {
                 "type": "object",
-                "properties": {"ticker": {"type": "string", "description": "Stock ticker symbol, e.g. AAPL"}},
-                "required": ["ticker"],
+                "properties": {"ticker": {"type": ["string", "null"], "description": "Optional stock ticker symbol, e.g. AAPL"}},
+                "required": [],
             },
         },
     },
@@ -215,8 +224,23 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "get_live_track_record",
-            "description": "QuantSight's own forward-looking, ongoing accuracy: every trading day the live model's prediction is logged, then checked after five NYSE trading sessions against what actually happened — not backtested, an ongoing real record across all tickers. Use this when the user asks 'do your predictions actually come true', 'prove it', or wants overall (not per-ticker) live accuracy.",
+            "description": "Live record of one model only (XGBoost Finance), not the four-model vote: every trading day its prediction is logged, then checked after five NYSE trading sessions against what actually happened — not backtested, an ongoing real record across all tickers. Use this when the user asks 'do your predictions actually come true', 'prove it', or wants overall (not per-ticker) live accuracy.",
             "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_model_reasons",
+            "description": "Verified TreeSHAP input shares for the latest saved prediction of one XGBoost model on one ticker: which inputs pushed its raw score toward UP or DOWN. Use for questions like 'which input pushed the prediction down the most'. XGBoost only.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "ticker": {"type": "string", "description": "Stock ticker symbol, e.g. AAPL"},
+                    "model": {"type": ["string", "null"], "enum": ["xgb_finance", "xgb_sentiment", None], "description": "Optional; defaults to xgb_finance"},
+                },
+                "required": ["ticker"],
+            },
         },
     },
 ]
@@ -241,8 +265,10 @@ def _execute_tool(name: str, args: dict, tool_executors: dict) -> dict:
     fn = tool_executors.get(name)
     if not fn:
         return {"error": f"Unknown tool '{name}'"}
+    # Models sometimes invent arguments, even for tools that take none.
+    declared = next((t["function"]["parameters"]["properties"] for t in TOOLS if t["function"]["name"] == name), {})
     try:
-        return fn(**args)
+        return fn(**{key: value for key, value in args.items() if key in declared})
     except Exception as e:
         logger.warning("Chat tool %s failed: %s", name, type(e).__name__)
         return {"error": f"{name} is unavailable. Do not infer missing data."}
@@ -312,7 +338,7 @@ def run_chat_stream(messages: list[dict], tool_executors: dict, page_context: di
                 working_messages.append({
                     "role": "tool",
                     "tool_call_id": tc.id,
-                    "content": _truncate(json.dumps(result, default=str), MAX_TOOL_RESULT_CHARS),
+                    "content": _truncate(json.dumps(result, default=str, ensure_ascii=False, separators=(",", ":")), MAX_TOOL_RESULT_CHARS),
                 })
             continue
 

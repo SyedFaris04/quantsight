@@ -547,21 +547,13 @@ _reliability_cache = None
 
 def compute_agreement_reliability() -> dict:
     """
-    Measures, on the held-out test set, how the 4-model consensus's actual
-    accuracy varies with how strongly the models AGREE — the empirical basis
-    for a calibrated "how much should I trust this signal" statement.
+    Measures, on the test set, how often the 4-model consensus was right at
+    each agreement level, beside always predicting UP on the same rows.
 
-    This is the "selective prediction" idea (ICAIF 2021): a model is more
-    accurate on the subset where it's confident, and the honest way to report
-    that is accuracy ALONGSIDE coverage (what fraction of days it applies to).
-    Returns {level: {accuracy, coverage, n}} for Strong/Moderate/Mixed, cached
-    after first computation.
-
-    NOTE: Strong-agreement accuracy sitting above the ~58% single-model
-    leakage-flag line is expected and legitimate here — it's a CONDITIONAL
-    accuracy on a ~40%-coverage subset, not a whole-test-set number. The
-    coverage figure is reported precisely so this isn't mistaken for the
-    latter.
+    The baseline matters: full agreement is mostly a vote for UP, so its higher
+    accuracy comes from the days it covers, not from skill.
+    Returns {level: {accuracy, always_up_accuracy, coverage, n}} for
+    Strong/Moderate/Mixed, cached after first computation. A tie counts as UP.
     """
     global _reliability_cache
     if _reliability_cache is not None:
@@ -600,6 +592,7 @@ def compute_agreement_reliability() -> dict:
             if n:
                 out[lvl] = {
                     "accuracy": round(float(correct[mask].mean()) * 100, 1),
+                    "always_up_accuracy": round(float(merged["signal"][mask].mean()) * 100, 1),
                     "coverage": round(n / total * 100, 1),
                     "n": n,
                 }
@@ -608,6 +601,19 @@ def compute_agreement_reliability() -> dict:
     except Exception as e:
         logger.warning(f"Reliability computation failed: {e}")
         return {}
+
+
+def agreement_statement(level: str, row: dict) -> str:
+    """Plain-language reading of one agreement level; the comparison follows the numbers."""
+    accuracy, always_up = row["accuracy"], row["always_up_accuracy"]
+    if level == "Mixed":
+        return ("The models are split two against two, so there is no majority direction to score. "
+                f"On test rows this divided, the price rose {always_up}% of the time.")
+    versus = (f"That is {accuracy - always_up:.1f} points higher, on a test period that was reused during development."
+              if accuracy > always_up else "This level of agreement did not beat that simple rule.")
+    return (f"{'All 4 models agree' if level == 'Strong' else '3 of 4 models agree'}. On the test set, signals "
+            f"like this were right {accuracy}% of the time. Always predicting UP was right {always_up}% of the "
+            f"time on the same rows. {versus} Agreement is not accuracy.")
 
 
 def majority_signal(predictions: list[ModelPrediction]) -> tuple[str, float]:
@@ -739,7 +745,7 @@ def build_evaluative_case(overall_signal: str, agreement: str,
             # useful "here's the specific thing" point for a novice.
             pts.append({
                 "label": f"{n_model}/4 models",
-                "detail": f"{n_model} of the 4 model variants independently predict {want_model}.",
+                "detail": f"{n_model} of the 4 model variants predict {want_model}.",
                 "weight": round(n_model / 4, 2), "kind": "model",
             })
         return pts
@@ -1121,7 +1127,7 @@ def get_prediction_history(ticker: str, model_key: str = "xgb_sentiment", days: 
     return history
 
 
-def get_accuracy_track_record(ticker: str, recent_n: int = 20) -> dict:
+def get_accuracy_track_record(ticker: str | None = None, recent_n: int = 20) -> dict:
     """
     For each of the 4 core model variants, how often that model's predicted
     signal actually matched what happened to THIS specific ticker — not the
@@ -1135,29 +1141,36 @@ def get_accuracy_track_record(ticker: str, recent_n: int = 20) -> dict:
     those predictions were actually RIGHT.
 
     Response: { ticker, recent_n, models: [ { model_key, model_label,
-        uses_sentiment, overall: {n, correct, accuracy}, recent: {n, correct,
-        accuracy} } ] } — "overall" covers every test-period prediction for
-    this ticker, "recent" is just the last `recent_n` (most relevant to
-    "should I trust today's signal").
+        uses_sentiment, overall, recent } ] }, each of the last two being
+        {n, correct, accuracy, always_up_accuracy, beats_always_up}.
+    "overall" covers every test-period prediction for this ticker, "recent" is
+    just the last `recent_n`. always_up_accuracy is the score of always
+    predicting UP on those same rows: accuracy means nothing without it.
+
+    Without a ticker, scores all stocks together; "recent" is then left out.
     """
-    ticker = ticker.upper()
+    ticker = ticker.upper() if ticker else None
 
     finance_file = FEATURE_FILES["finance"]
     if not finance_file.exists():
         return {"ticker": ticker, "recent_n": recent_n, "models": []}
 
     finance_df = _read_csv_cached(finance_file)
-    truth_df = finance_df[finance_df["ticker"] == ticker][["date", "signal"]].copy()
-    truth_df["date"] = truth_df["date"].astype(str).str[:10]
-    truth_map = dict(zip(truth_df["date"], truth_df["signal"]))
+    truth_df = finance_df[["ticker", "date", "signal"]]
+    if ticker:
+        truth_df = truth_df[truth_df["ticker"] == ticker]
+    truth_df = truth_df.assign(date=truth_df["date"].astype(str).str[:10]).rename(columns={"signal": "ground_truth"})
 
     def _summarize(sub_df: pd.DataFrame) -> dict:
         n = len(sub_df)
         correct = int(sub_df["correct"].sum()) if n else 0
+        ups = int(sub_df["ground_truth"].sum()) if n else 0
         return {
-            "n"        : n,
-            "correct"  : correct,
-            "accuracy" : round(correct / n * 100, 1) if n else None,
+            "n"                  : n,
+            "correct"            : correct,
+            "accuracy"           : round(correct / n * 100, 1) if n else None,
+            "always_up_accuracy" : round(ups / n * 100, 1) if n else None,
+            "beats_always_up"    : correct > ups,
         }
 
     results = []
@@ -1171,14 +1184,11 @@ def get_accuracy_track_record(ticker: str, recent_n: int = 20) -> dict:
             logger.warning(f"Track record: failed to load {pred_file.name}: {e}")
             continue
 
-        tdf = pred_df[pred_df["ticker"] == ticker].copy()
-        if tdf.empty:
-            continue
-
-        tdf["date"] = tdf["date"].astype(str).str[:10]
-        tdf = tdf.sort_values("date")
-        tdf["ground_truth"] = tdf["date"].map(truth_map)
-        tdf = tdf.dropna(subset=["ground_truth", "predicted_signal"])
+        tdf = pred_df[["ticker", "date", "predicted_signal"]]
+        if ticker:
+            tdf = tdf[tdf["ticker"] == ticker]
+        tdf = tdf.assign(date=tdf["date"].astype(str).str[:10]).sort_values("date")
+        tdf = tdf.merge(truth_df, on=["ticker", "date"], how="left").dropna(subset=["ground_truth", "predicted_signal"])
         if tdf.empty:
             continue
         tdf["correct"] = tdf["predicted_signal"].astype(int) == tdf["ground_truth"].astype(int)
@@ -1188,7 +1198,7 @@ def get_accuracy_track_record(ticker: str, recent_n: int = 20) -> dict:
             "model_label"    : model_label,
             "uses_sentiment" : USES_SENTIMENT[model_key],
             "overall"        : _summarize(tdf),
-            "recent"         : _summarize(tdf.tail(recent_n)),
+            **({"recent": _summarize(tdf.tail(recent_n))} if ticker else {}),
         })
 
     return {
@@ -1312,27 +1322,17 @@ def explain(ticker: str) -> dict:
     # ── 7c. Counterfactuals — "what would flip this?" ──────────────────────────
     counterfactuals = build_counterfactuals(row, model_predictions, overall_signal)
 
-    # ── 7d. Calibrated reliability — how much to trust THIS signal, based on
-    # how the consensus's actual accuracy tracks its agreement level ──────────
+    # ── 7d. How often this agreement level was right, beside always-UP ─────────
     reliability = None
     rel_table = compute_agreement_reliability()
     if rel_table and agreement_level in rel_table:
         r = rel_table[agreement_level]
-        if agreement_level == "Strong":
-            phrasing = (f"All 4 models agree here. On the held-out test set, signals with this "
-                        f"full agreement were correct {r['accuracy']}% of the time — but that only "
-                        f"happens on {r['coverage']}% of days, so it's the high-conviction minority.")
-        elif agreement_level == "Moderate":
-            phrasing = (f"3 of 4 models agree. Historically these were right about {r['accuracy']}% "
-                        f"of the time — a real but modest edge; size positions accordingly.")
-        else:
-            phrasing = (f"The models are split. Signals this divided were right only {r['accuracy']}% "
-                        f"of the time historically — essentially a coin flip, so treat this as low-conviction.")
         reliability = {
             "level": agreement_level,
             "historical_accuracy": r["accuracy"],
+            "always_up_accuracy": r["always_up_accuracy"],
             "coverage": r["coverage"],
-            "statement": phrasing,
+            "statement": agreement_statement(agreement_level, r),
         }
 
     # ── 8. Get date from latest prediction ────────────────────────────────────

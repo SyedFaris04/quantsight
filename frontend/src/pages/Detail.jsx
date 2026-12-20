@@ -200,6 +200,7 @@ function TrustPanel({ reliability: rel }) {
         <>
           <dl className="flex flex-wrap gap-x-10 gap-y-3">
             <div><dt className="text-xs text-gray-400">{rel.level} agreement was right</dt><dd className="mt-0.5 text-2xl font-semibold tabular-nums">{rel.historical_accuracy}%</dd></div>
+            {rel.always_up_accuracy != null && <div><dt className="text-xs text-gray-400">Always predicting UP, same rows</dt><dd className="mt-0.5 text-2xl font-semibold tabular-nums">{rel.always_up_accuracy}%</dd></div>}
             <div><dt className="text-xs text-gray-400">Share of test predictions at this level</dt><dd className="mt-0.5 text-2xl font-semibold tabular-nums">{rel.coverage}%</dd></div>
           </dl>
           <p className="mt-3 text-sm text-gray-300 leading-relaxed">{rel.statement}</p>
@@ -366,7 +367,9 @@ function TrackRecordCard({ model }) {
   const meta = MODEL_META[model.model_key] || {};
   const recentAcc  = model.recent?.accuracy;
   const overallAcc = model.overall?.accuracy;
-  const good = recentAcc != null && recentAcc >= 50;
+  const recentUp   = model.recent?.always_up_accuracy;
+  const overallUp  = model.overall?.always_up_accuracy;
+  const good = model.recent?.beats_always_up;
   return (
     <div className="bg-gray-800/60 rounded-md p-3 border border-gray-700 flex flex-col gap-2">
       <div className="flex items-center gap-1.5">
@@ -377,20 +380,22 @@ function TrackRecordCard({ model }) {
       </div>
       {recentAcc != null ? (
         <>
-          <span className={`text-lg font-bold ${good ? "text-green-400" : "text-red-400"}`}>
+          <span className={`text-lg font-bold ${good ? "text-green-400" : "text-gray-200"}`}>
             {recentAcc.toFixed(0)}%
           </span>
           <span className="text-xs text-gray-500">
             {model.recent.correct}/{model.recent.n} correct — last {model.recent.n}
+            {recentUp != null && ` · always UP ${recentUp.toFixed(0)}%`}
           </span>
           <div className="w-full bg-gray-700 rounded-full h-1">
             <div
-              className={`h-1 rounded-full ${good ? "bg-green-500" : "bg-red-500"}`}
+              className={`h-1 rounded-full ${good ? "bg-green-500" : "bg-gray-500"}`}
               style={{ width: `${Math.min(recentAcc, 100)}%` }}
             />
           </div>
           <span className="text-xs text-gray-600">
             {overallAcc != null ? `${overallAcc.toFixed(1)}% over all ${model.overall.n} test-period predictions` : "—"}
+            {overallUp != null && ` · always UP ${overallUp.toFixed(1)}%`}
           </span>
         </>
       ) : (
@@ -1106,7 +1111,7 @@ export default function Detail() {
       {activeTab === "history" && (
       <div className="space-y-6">
         <div className="card">
-          <SectionTitle sub={`Was each model actually right about ${ticker}? Real accuracy over its test-period predictions for this specific stock — not the dataset-wide average.`}>
+          <SectionTitle sub={`Was each model actually right about ${ticker}? Accuracy on this stock in the test period, beside always predicting UP on the same days. Green means the model did better in its last 20 predictions.`}>
             Track Record
           </SectionTitle>
           <TrackRecordPanel data={trackRecordData} loading={trackRecordLoading} />
