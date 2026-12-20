@@ -7,8 +7,8 @@
  * across visits (see loadProgress/saveProgress above).
  *
  * Signed-in players also get a real cross-user leaderboard (top high
- * scores from Supabase's game_progress table, RLS allows public SELECT
- * on that table specifically for this) — see LeaderboardPanel below.
+ * scores from Supabase's quiz_leaderboard() function, which returns only
+ * public fields) — see LeaderboardPanel below.
  *
  * Layout:
  *   ┌──────────────────────────────────────────────────┐
@@ -283,55 +283,27 @@ function HistoryRow({ entry, index }) {
   );
 }
 
-// Real cross-user leaderboard — top high scores from Supabase's
-// game_progress table. RLS allows public SELECT on that table (see the
-// leaderboard migration), while insert/update/delete stay locked to each
-// user's own row, so nobody can see this and also can't tamper with
-// anyone else's score.
+// Real cross-user leaderboard: the top ten, plus the signed-in player's own
+// place. game_progress itself is private to its owner, so this reads the
+// quiz_leaderboard() function (backend/supabase/003_quiz_leaderboard.sql).
 function LeaderboardPanel({ user }) {
   const [rows, setRows] = useState(null);
-  const [myRank, setMyRank] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data, error } = await supabase
-        .from("game_progress")
-        .select("user_id, display_name, high_score, total, correct")
-        .order("high_score", { ascending: false })
-        .limit(10);
-
+      const { data, error } = await supabase.rpc("quiz_leaderboard");
       if (cancelled) return;
-      if (error) {
-        console.error("Failed to load leaderboard:", error);
-        setRows([]);
-        setLoading(false);
-        return;
-      }
+      if (error) console.error("Failed to load leaderboard:", error);
+      setFailed(Boolean(error));
       setRows(data || []);
-
-      if (user && !data?.some(r => r.user_id === user.id)) {
-        const { data: mine } = await supabase
-          .from("game_progress")
-          .select("high_score")
-          .eq("user_id", user.id)
-          .maybeSingle();
-        if (mine?.high_score > 0) {
-          const { count } = await supabase
-            .from("game_progress")
-            .select("*", { count: "exact", head: true })
-            .gt("high_score", mine.high_score);
-          if (!cancelled) setMyRank({ rank: (count ?? 0) + 1, high_score: mine.high_score });
-        }
-      }
       setLoading(false);
     })();
     return () => { cancelled = true; };
   }, [user]);
-
-  const nameFor = (row) => row.display_name || `Player-${row.user_id.slice(0, 4)}`;
 
   if (loading) {
     return (
@@ -341,19 +313,25 @@ function LeaderboardPanel({ user }) {
     );
   }
 
+  if (failed) {
+    return <p className="text-gray-400 text-sm">The leaderboard could not be loaded. Please try again later.</p>;
+  }
+
   if (!rows || rows.length === 0) {
     return <p className="text-gray-600 text-sm">No games played yet — be the first on the board!</p>;
   }
 
+  const myRow = rows.find(r => r.place > 10);
+
   return (
     <div className="space-y-1.5">
-      {rows.map((r, i) => {
-        const isMe = user && r.user_id === user.id;
+      {rows.filter(r => r.place <= 10).map((r, i) => {
+        const isMe = r.is_me;
         const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : null;
         const acc = r.total > 0 ? Math.round((r.correct / r.total) * 100) : null;
         return (
           <div
-            key={r.user_id}
+            key={r.place}
             className={`flex items-center gap-3 px-3 py-2 rounded-lg ${
               isMe ? "bg-indigo-900/30 border border-indigo-700" : "bg-gray-800/40"
             }`}
@@ -362,7 +340,7 @@ function LeaderboardPanel({ user }) {
               {medal || <span className="text-gray-500 text-xs">#{i + 1}</span>}
             </span>
             <span className={`flex-1 text-sm truncate ${isMe ? "text-indigo-300 font-medium" : "text-gray-300"}`}>
-              {nameFor(r)}{isMe && <span className="text-xs text-indigo-500"> (you)</span>}
+              {r.player}{isMe && <span className="text-xs text-indigo-500"> (you)</span>}
             </span>
             {acc != null && <span className="text-xs text-gray-600 hidden sm:inline">{acc}% acc</span>}
             <span className="text-sm font-bold text-white tabular-nums">{r.high_score}</span>
@@ -373,11 +351,11 @@ function LeaderboardPanel({ user }) {
       {!user && (
         <p className="text-xs text-gray-600 pt-1">Sign in to appear on the leaderboard yourself.</p>
       )}
-      {user && myRank && (
+      {myRow && (
         <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-indigo-900/20 border border-dashed border-indigo-800 mt-2">
-          <span className="w-6 text-center text-xs text-gray-500">#{myRank.rank}</span>
+          <span className="w-6 text-center text-xs text-gray-500">#{myRow.place}</span>
           <span className="flex-1 text-sm text-indigo-300">You</span>
-          <span className="text-sm font-bold text-white tabular-nums">{myRank.high_score}</span>
+          <span className="text-sm font-bold text-white tabular-nums">{myRow.high_score}</span>
         </div>
       )}
     </div>

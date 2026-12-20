@@ -440,10 +440,8 @@ a literal step-by-step checklist of this same setup.
 
 1. [supabase.com](https://supabase.com) → New Project
 2. SQL Editor → run the schema for `portfolio_holdings`, `game_progress`
-   (+ `display_name` column and public-read policy for the leaderboard), and
-   `live_predictions` — see this repo's setup history / ask the AI Assistant's
-   author for the exact statements, they're straightforward `create table` +
-   `enable row level security` + `create policy` blocks
+   and `live_predictions` in `backend/supabase/schema.sql`, then
+   `002_live_predictions_v2.sql` and `003_quiz_leaderboard.sql` from the same folder
 3. Authentication → Sign In / Providers → enable **Google** (needs a Google
    Cloud OAuth Client ID/Secret — Authorized redirect URI is
    `https://<project-ref>.supabase.co/auth/v1/callback`) and **Email**

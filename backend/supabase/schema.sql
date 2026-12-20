@@ -1,4 +1,4 @@
--- Also apply 002_live_predictions_v2.sql for the current five-session tracker.
+-- Also apply 002_live_predictions_v2.sql (five-session tracker) and 003_quiz_leaderboard.sql.
 -- backend/supabase/schema.sql
 -- ─────────────────────────────────────────────────────────────────────────
 -- Version-controlled source of truth for QuantSight's Supabase schema.
@@ -87,9 +87,8 @@ end $$;
 
 -- ── game_progress ──────────────────────────────────────────────────────────
 -- One row per signed-in user (Game.jsx), upserted on every score change.
--- RLS scopes writes/reads to the owning user; a second public-read policy
--- allows the cross-user leaderboard (top high scores) without exposing
--- anything beyond what's already shown there.
+-- RLS scopes writes/reads to the owning user. Other players' scores are only
+-- available through quiz_leaderboard() in 003_quiz_leaderboard.sql.
 create table if not exists game_progress (
   user_id    uuid primary key references auth.users(id) on delete cascade,
   score      integer not null default 0,
@@ -98,6 +97,7 @@ create table if not exists game_progress (
   total      integer not null default 0,
   correct    integer not null default 0,
   history    jsonb not null default '[]',
+  display_name text,
   updated_at timestamptz not null default now()
 );
 
@@ -111,12 +111,5 @@ begin
   ) then
     create policy "own progress" on game_progress
       for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-  end if;
-  if not exists (
-    select 1 from pg_policies
-    where tablename = 'game_progress' and policyname = 'public read leaderboard'
-  ) then
-    create policy "public read leaderboard" on game_progress
-      for select using (true);
   end if;
 end $$;
