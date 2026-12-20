@@ -72,7 +72,7 @@ except ImportError:
     logger_temp = logging.getLogger("nuroquant-api")
     logger_temp.warning("yfinance not installed — real-time prices unavailable. Run: pip install yfinance")
 
-from copilot_engine import explain, get_all_model_metrics, get_ticker_comparison, calculate_risk_level, get_latest_features, get_prediction_history, get_accuracy_track_record, game_reasons
+from copilot_engine import explain, get_all_model_metrics, get_ticker_comparison, calculate_risk_level, get_latest_features, get_prediction_history, get_accuracy_track_record, four_model_vote_record, game_reasons
 from live_signals import get_live_signal, get_live_signals_batch
 import chatbot_engine
 from chat_http import chat_response
@@ -1193,7 +1193,8 @@ def _tool_get_track_record(ticker: Optional[str] = None):
     if ticker and ticker.upper() not in _cache.get("tickers", []):
         return {"error": f"Unknown ticker '{ticker.upper()}'. Call list_tickers for what's available."}
     return {**(get_accuracy_track_record(ticker) if ticker else {}),
-            "all_stocks": get_accuracy_track_record()["models"]}
+            "all_stocks": get_accuracy_track_record()["models"],
+            "four_model_vote": four_model_vote_record()}
 
 def _tool_get_live_track_record():
     summary = prediction_tracker.get_summary(days=90)  # same window as the website

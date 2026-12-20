@@ -595,12 +595,30 @@ def compute_agreement_reliability() -> dict:
                     "always_up_accuracy": round(float(merged["signal"][mask].mean()) * 100, 1),
                     "coverage": round(n / total * 100, 1),
                     "n": n,
+                    "correct": int(correct[mask].sum()),
+                    "rose": int(merged["signal"][mask].sum()),
                 }
         _reliability_cache = out
         return out
     except Exception as e:
         logger.warning(f"Reliability computation failed: {e}")
         return {}
+
+
+def four_model_vote_record() -> dict:
+    """The four-model majority vote on the test set, overall and per agreement level, beside always-UP."""
+    levels = compute_agreement_reliability()
+    n = sum(r["n"] for r in levels.values())
+    if not n:
+        return {}
+    correct, rose = sum(r["correct"] for r in levels.values()), sum(r["rose"] for r in levels.values())
+    names = {"Strong": "all_four", "Moderate": "three_of_four", "Mixed": "split_two_two"}
+    return {
+        "rule": "majority of the four models; a two-two split counts as UP",
+        "overall": {"n": n, "correct": correct, "accuracy": round(correct / n * 100, 1),
+                    "always_up_accuracy": round(rose / n * 100, 1), "beats_always_up": correct > rose},
+        "by_agreement": {names[k]: {f: r[f] for f in ("n", "accuracy", "always_up_accuracy")} for k, r in levels.items()},
+    }
 
 
 def agreement_statement(level: str, row: dict) -> str:

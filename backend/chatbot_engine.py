@@ -133,6 +133,9 @@ estimate it. Say a model beats it only where beats_always_up is true. One stock 
 beating it is not evidence of skill: also state the all_stocks result.
 - Use the count field for "how many" questions. Do not count list items yourself.
 - "Do the models beat always-UP?" is about the four models: use get_track_record. \
+For the four-model vote, the combined signal the site shows, quote four_model_vote: \
+its overall accuracy and always-UP, and by_agreement for each level. Never average \
+the separate models to make a vote figure. \
 get_live_track_record covers one live model (XGBoost Finance) since September 2026; \
 when quoting it, give always-UP and always-DOWN beside its accuracy.
 - For which inputs pushed an XGBoost prediction up or down, call get_model_reasons. \
@@ -212,7 +215,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "get_track_record",
-            "description": "How often each model was right on the 2023-2024 test period, beside always predicting UP on the same rows. all_stocks covers every stock together; give a ticker to add that one stock. Use this whenever the user asks whether a signal can be trusted, how reliable a model is, or whether the models beat always-UP.",
+            "description": "How often each model was right on the 2023-2024 test period, beside always predicting UP on the same rows. all_stocks covers every stock together; four_model_vote scores the combined four-model vote; give a ticker to add that one stock. Use this whenever the user asks whether a signal can be trusted, how reliable a model is, or whether the models beat always-UP.",
             "parameters": {
                 "type": "object",
                 "properties": {"ticker": {"type": ["string", "null"], "description": "Optional stock ticker symbol, e.g. AAPL"}},

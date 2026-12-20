@@ -60,6 +60,13 @@ class AgreementTests(BaselineCase):
             for word in ['edge', 'conviction', 'size positions']:
                 self.assertNotIn(word, statement)
 
+    def test_vote_record_scores_the_majority_vote_beside_always_up(self):
+        vote = copilot.four_model_vote_record()
+        self.assertEqual(vote['overall'], {'n': 8, 'correct': 5, 'accuracy': 62.5,
+                                           'always_up_accuracy': 62.5, 'beats_always_up': False})
+        self.assertEqual(vote['by_agreement']['three_of_four'], {'n': 3, 'accuracy': 66.7, 'always_up_accuracy': 33.3})
+        self.assertEqual(set(vote['by_agreement']), {'all_four', 'three_of_four', 'split_two_two'})
+
 
 class TrackRecordTests(BaselineCase):
     def test_one_stock_has_the_baseline_of_the_same_rows(self):
@@ -101,6 +108,8 @@ class AssistantToolTests(BaselineCase):
         one = self.call('get_track_record', ticker='aaa')
         self.assertEqual(one['models'][0]['overall']['always_up_accuracy'], 100.0)
         self.assertFalse(one['all_stocks'][0]['overall']['beats_always_up'])
+        self.assertEqual(one['four_model_vote']['overall']['accuracy'], 62.5)
+        self.assertLess(len(json.dumps(one)), chat.MAX_TOOL_RESULT_CHARS)
         self.assertEqual(self.call('get_track_record')['all_stocks'], one['all_stocks'])
         self.assertIn('error', self.call('get_track_record', ticker='ZZZ'))
 
@@ -142,6 +151,7 @@ class AssistantToolTests(BaselineCase):
 class AssistantPromptTests(unittest.TestCase):
     def test_assistant_must_quote_the_baseline_and_may_omit_the_ticker(self):
         self.assertIn('always-UP', chat.SYSTEM_PROMPT)
+        self.assertIn('four_model_vote', chat.SYSTEM_PROMPT)
         tool = next(t['function'] for t in chat.TOOLS if t['function']['name'] == 'get_track_record')
         self.assertEqual(tool['parameters']['required'], [])
         # The model sends "ticker": null when it has no stock; the provider rejects that unless allowed.
